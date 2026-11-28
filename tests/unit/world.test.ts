@@ -53,20 +53,25 @@ describe('world', () => {
     expect(g.p).toBeGreaterThanOrEqual(0.05)
   })
 
-  it('dresses every room from its id alone: six room types, vault suites as vaults, about 30% accent cells', () => {
+  it('dresses every room from its id alone: six room types, vault suites as vaults, one base floor with lone accent cells under 10%', () => {
     const all = world.wings.flatMap((w) => w.suites.flatMap((s) => s.rooms.map((r) => ({ r, vault: s.id === 'vault' }))))
-    const cells = all.flatMap(({ r }) => Array.from({ length: 40 }, (_, i) => tile(r, i % 10, Math.floor(i / 10))))
+    const floors = all.map(({ r }) => ((lay) => Array.from({ length: lay.h }, (_, y) => Array.from({ length: lay.w }, (_, x) => tile(r, x, y))))(layout(world, r, byId)))
     for (const { r, vault } of all) {
       const l = look(world, r)
       expect(look(world, { ...r, monsters: [], certain: !r.certain })).toEqual(l)
       if (vault) expect(l.type).toBe('vault')
       expect(l.carpet !== undefined).toBe(l.type === 'archive' || l.type === 'hall')
-      expect([l.type, 'library']).toContain(l.door)
       expect(tile(r, 3, 2)).toEqual(tile({ ...r, monsters: [] }, 3, 2))
       expect(decal(r, 3, 2)).toEqual(decal({ ...r, monsters: [] }, 3, 2))
     }
+    for (const f of floors) f.forEach((row, y) => row.forEach((v, x) => {
+      if (v) for (const [dx, dy] of [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]) expect(f[y + dy!]?.[x + dx!] ?? 0).toBe(0)
+    }))
+    const cells = floors.flat(2)
     expect(new Set(all.map(({ r }) => look(world, r).type)).size).toBe(6)
-    expect(cells.filter((c) => c.accent >= 0).length / cells.length).toBeCloseTo(0.3, 1)
+    expect(new Set(cells)).toEqual(new Set([0, 1, 2, 3]))
+    expect(cells.filter((v) => v > 0).length / cells.length).toBeLessThanOrEqual(0.1)
+    expect(cells.filter((v) => v > 0).length / cells.length).toBeGreaterThan(0.04)
   })
 
   it('hides every item under one of three times as many reachable floor marks', () => {
