@@ -98,7 +98,7 @@ describe('world', () => {
       lay.monsters.forEach((a, i) => lay.monsters.slice(i + 1).forEach((b) => expect(d(a, b)).toBeGreaterThanOrEqual(3)))
       beside.push(...lay.items.map((o) => lay.monsters.some((m) => d(o, m) <= 1)))
     }
-    expect(beside.filter(Boolean).length / beside.length).toBeLessThan(0.05)
+    expect(beside.filter(Boolean).length / beside.length).toBeLessThan(0.01)
   })
 
   it('places no row of the curation list', () => {

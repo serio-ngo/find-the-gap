@@ -105,7 +105,7 @@ export const layout = (world: World, room: Room, rows: Map<string, Slim>): Lay =
   const need = monsters.map((_, m) => 2 * owned.filter((o) => o.m === m).length)
   const mine = monsters.map(() => [] as Spot[])
   const zone = (c: Spot) => monsters.reduce((a, o, k) => (Math.abs(c.x - o.x) < Math.abs(c.x - monsters[a]!.x) ? k : a), 0)
-  const rank = (c: Spot, m: number) => 100 * +(zone(c) !== m) + 10 * +near(c, monsters[m]!)
+  const rank = (c: Spot, m: number) => 10 * +(zone(c) !== m) + 100 * +monsters.some((o) => near(c, o))
   for (let t = 0; t < Math.max(0, ...need); t++) monsters.forEach((_, m) => { if (t < need[m]! && pool.size) { const c = [...pool].reduce((a, b) => (rank(b, m) < rank(a, m) ? b : a)); pool.delete(c); mine[m]!.push(c) } })
   mine.forEach((a) => a.sort((p, q) => mix(`${room.id}~${p.x},${p.y}`) - mix(`${room.id}~${q.x},${q.y}`)))
   const spots = mine.flat().sort((a, b) => a.y - b.y || a.x - b.x).map((c) => ({ ...c, kind: mix(`${room.id}|${c.x},${c.y}`) % MARKS.length }))
