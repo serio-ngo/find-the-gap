@@ -23,12 +23,12 @@ const HALL = 7
 const px = (v: number) => P + T * v + T / 2
 const LEVEL = ['#E2DBC5', '#A8D8A0', '#5CB86A', '#3A9A50', '#23703A']
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
-const BAND = 3
+const WIDE = 14
 const mix = (s: string) => { let n = hash(s); n = Math.imul(n ^ (n >>> 16), 0x45d9f3b); n = Math.imul(n ^ (n >>> 16), 0x45d9f3b); return (n ^ (n >>> 16)) >>> 0 }
-const DECOR = ['crack', 'sprout', 'dirt', 'stain', 'pebbles']
+const MARKS = ['dirt-a', 'dirt-b', 'dirt-c', 'dirt-d', 'pebbles-a', 'pebbles-b', 'pebbles-c', 'pebbles-d', 'sprout-a', 'sprout-d', 'stain-a', 'stain-c', 'stain-d']
 const TYPES = ['archive', 'vault', 'hall', 'greenhouse', 'cavern', 'workshop']
 const CARPET: Record<string, string> = { archive: 'painted-carpet-a', hall: 'painted-carpet-b' }
-export const ART = [...TYPES.flatMap((t) => [`wall-${t}`, `door-${t}`, ...[...'abcd'].map((v) => `floor-${t}-${v}`)]), ...DECOR.flatMap((k) => [...'abcd'].map((v) => `mark-${k}-${v}`)), ...TYPES.flatMap((t) => [`painted-wall-${t}`, `painted-door-${t}`]), ...Object.values(CARPET), 'painted-door-library', 'painted-door-hidden', 'painted-hero']
+export const ART = [...TYPES.flatMap((t) => [`wall-${t}`, `door-${t}`, ...[...'abcd'].map((v) => `floor-${t}-${v}`)]), ...MARKS.map((k) => `mark-${k}`), ...TYPES.flatMap((t) => [`painted-wall-${t}`, `painted-door-${t}`]), ...Object.values(CARPET), 'painted-door-library', 'painted-door-hidden', 'painted-hero']
 
 export const look = (world: World, room: Room) => {
   const vault = world.wings.flatMap((x) => x.suites.filter((u) => u.id === 'vault' && u.rooms.some((r) => r.id === room.id)).map(() => x.grid))
@@ -44,7 +44,7 @@ export const tile = (room: Room, x: number, y: number) =>
 
 export const decal = (room: Room, x: number, y: number) => {
   const k = mix(`${room.id}#${x},${y}`)
-  return { variant: 'abcd'[k % 4]!, turn: (k >>> 6) % 360 }
+  return { turn: (k >>> 6) % 360 }
 }
 const joined = (w: number, h: number, objs: Set<string>) => {
   const seen = new Set([`${w >> 1},${h - 1}`])
@@ -65,7 +65,7 @@ const joined = (w: number, h: number, objs: Set<string>) => {
 export const layout = (world: World, room: Room, rows: Map<string, Slim>): Lay => {
   const all = new Map(rooms(world).map((r) => [r.id, r]))
   const trunk = world.wings.find((x) => x.trunk.includes(room.id))?.trunk ?? []
-  const w = room.monsters.length ? 4 * BAND + 2 : HALL
+  const w = room.monsters.length ? WIDE : HALL
   const h = room.monsters.length ? 4 : ROWS
   const objs = new Set<string>()
   const cells = Array.from({ length: h * (w - 2) }, (_, i) => ({ x: (i % (w - 2)) + 1, y: Math.floor(i / (w - 2)) }))
@@ -81,8 +81,9 @@ export const layout = (world: World, room: Room, rows: Map<string, Slim>): Lay =
   }
   const found = room.monsters.map((id, m) => ({ m, id, p: place(rows.get(id) as Row) })).sort((a, b) => (a.id < b.id ? -1 : 1))
   const monsters: Spot[] = []
-  found.forEach(({ m, p }) => {
-    monsters[m] = put((c) => { const b = Math.floor((c.x - 1) / BAND); return +monsters.some((o) => o && near(o, c)) * 1e5 + ((b - p.band + 4) % 4) * 1000 + 10 * Math.abs(c.y - p.y) + Math.abs(c.x - (1 + BAND * b + (BAND >> 1))) })
+  found.slice().sort((a, b) => a.p.band - b.p.band || a.p.y - b.p.y).forEach(({ m, p }, k) => {
+    const sx = 1 + Math.floor(((k + 0.5) * (w - 2)) / found.length)
+    monsters[m] = put((c) => +monsters.some((o) => o && near(o, c)) * 1e5 + 10 * Math.abs(c.y - p.y) + Math.abs(c.x - sx))
   })
   const used = new Set<string>()
   const doors = world.doors.flatMap((d): Gate[] => {
@@ -101,11 +102,13 @@ export const layout = (world: World, room: Room, rows: Map<string, Slim>): Lay =
   const owned = found.flatMap(({ m, p }) => p.items.map((field) => ({ m, i: BINDINGS.findIndex((b) => b.field === field) })))
   const free = cells.filter((c) => !objs.has(`${c.x},${c.y}`) && ![{ x: w >> 1, y: h - 1 }, ...doors.map((d) => ({ x: clamp(d.x, 0, w - 1), y: clamp(d.y, 0, h - 1) }))].some((e) => e.x === c.x && e.y === c.y)).sort((a, b) => mix(`${room.id}:${a.x},${a.y}`) - mix(`${room.id}:${b.x},${b.y}`))
   const pool = new Set(free)
-  const need = monsters.map((_, m) => 3 * owned.filter((o) => o.m === m).length)
+  const need = monsters.map((_, m) => 2 * owned.filter((o) => o.m === m).length)
   const mine = monsters.map(() => [] as Spot[])
-  for (let t = 0; t < Math.max(0, ...need); t++) monsters.forEach((o, m) => { if (t < need[m]!) { const c = [...pool].reduce((a, b) => (gap(b, o) < gap(a, o) ? b : a)); pool.delete(c); mine[m]!.push(c) } })
+  const zone = (c: Spot) => monsters.reduce((a, o, k) => (Math.abs(c.x - o.x) < Math.abs(c.x - monsters[a]!.x) ? k : a), 0)
+  const rank = (c: Spot, m: number) => 100 * +(zone(c) !== m) + 10 * +near(c, monsters[m]!)
+  for (let t = 0; t < Math.max(0, ...need); t++) monsters.forEach((_, m) => { if (t < need[m]! && pool.size) { const c = [...pool].reduce((a, b) => (rank(b, m) < rank(a, m) ? b : a)); pool.delete(c); mine[m]!.push(c) } })
   mine.forEach((a) => a.sort((p, q) => mix(`${room.id}~${p.x},${p.y}`) - mix(`${room.id}~${q.x},${q.y}`)))
-  const spots = mine.flat().sort((a, b) => a.y - b.y || a.x - b.x).map((c) => ({ ...c, kind: mix(`${room.id}|${c.x},${c.y}`) % DECOR.length }))
+  const spots = mine.flat().sort((a, b) => a.y - b.y || a.x - b.x).map((c) => ({ ...c, kind: mix(`${room.id}|${c.x},${c.y}`) % MARKS.length }))
   const items: Lay['items'] = owned.map(({ m, i }) => ({ ...BINDINGS[i]!, ...mine[m]!.shift()!, m, code: m * BINDINGS.length + i }))
   return { w, h, doors, monsters, items, spots }
 }
@@ -143,8 +146,7 @@ export const path = (l: Lay, from: Spot, goal: (p: Spot) => boolean, door?: Gate
   return null
 }
 
-const gap = (a: Spot, b: Spot) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y))
-const near = (a: Spot, b: Spot) => gap(a, b) <= 1
+const near = (a: Spot, b: Spot) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) <= 1
 
 export const reach = (l: Lay, at: Spot) => ({
   monsters: l.monsters.flatMap((m, i) => (near(m, at) ? [i] : [])),
@@ -175,7 +177,7 @@ const floor = (s: Scene) => {
     return { cx, cy, svg: `<g class="ftg-door" transform="translate(${cx},${cy}) rotate(${d.dx > 0 ? 90 : d.dx < 0 ? -90 : d.dy > 0 ? 180 : 0})"><g class="ftg-arch"><image href="${art(`door-${type}`)}" x="-22" y="-56" width="44" height="56" preserveAspectRatio="none"/><use href="#rg-branch"/></g><path class="ftg-crack" d="M3,6 L8,11 L6,14 L12,17 L15,13 L21,19" transform="translate(-14,-30) scale(1.1667)" stroke="#A8326E" stroke-width="2" fill="none"/></g>`, i }
   })
   const stations = lay.items.map((_, i) => `<g class="ftg-st" data-st="${i}"></g>`)
-  const spots = lay.spots.map((p, i) => `<g class="ftg-spot" data-spot="${i}" transform="translate(${px(p.x)},${px(p.y)})">${((d) => `<image href="${art(`mark-${DECOR[p.kind]}-${d.variant}`)}" x="-24" y="-24" width="48" height="48" transform="rotate(${p.kind === 1 ? 0 : d.turn})"/>`)(decal(room, p.x, p.y))}</g>`)
+  const spots = lay.spots.map((p, i) => `<g class="ftg-spot" data-spot="${i}" transform="translate(${px(p.x)},${px(p.y)})"><image href="${art(`mark-${MARKS[p.kind]}`)}" x="-24" y="-24" width="48" height="48" transform="rotate(${MARKS[p.kind]!.startsWith('sprout') ? 0 : decal(room, p.x, p.y).turn})"/></g>`)
   const mons = lay.monsters.map((m, i) => {
     const cx = px(m.x)
     const cy = px(m.y)

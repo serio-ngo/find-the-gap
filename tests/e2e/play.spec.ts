@@ -26,7 +26,7 @@ const expected = (field: string, id: string) => {
 test('an item stays hidden until you step on it, then shows its clue for every monster', async ({ page }) => {
   const r = await begin(page)
   await r.go(t1!.id)
-  await expect(page.locator('.ftg-spot')).toHaveCount(3 * r.lay.items.length)
+  await expect(page.locator('.ftg-spot')).toHaveCount(2 * r.lay.items.length)
   await expect(page.locator('.ftg-st:visible')).toHaveCount(0)
   for (const [k, it] of r.lay.items.entries()) {
     await r.station(k)
