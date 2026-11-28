@@ -39,6 +39,7 @@ const paths = {
   <script type="application/json" class="ftg-world" set:html={json(world)} />
   <script type="application/json" class="ftg-rows" set:html={json(slim)} />
   <div class="ftg-hud">
+    <span class="ftg-banner" aria-hidden="true"></span>
     <span class="ftg-branch"></span>
     <span class="ftg-stat"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#rg-i-gem" /></svg><span role="group" aria-label={v.score}><output class="ftg-hits">0</output></span></span>
     <span class="ftg-btns">
@@ -49,7 +50,7 @@ const paths = {
   </div>
   <div class="ftg-field">
     <div class="ftg-room"></div>
-    <div class="ftg-start"><button class="ftg-play" aria-label={l.play}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d={paths.play} /></svg></button></div>
+    <div class="ftg-start"><figure class="ftg-art ftg-gate" aria-hidden="true"><span data-art="painted-door-hall"><span data-art="painted-hero"></span></span></figure><button class="ftg-play" aria-label={l.play}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d={paths.play} /></svg></button></div>
     <div class="ftg-pause" hidden><button class="ftg-resume" data-act="pause" aria-label={l.resume}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d={paths.play} /></svg></button></div>
   </div>
   <div class="ftg-lower">
@@ -65,6 +66,7 @@ const paths = {
   </div>
   <div class="ftg-sr" role="status" aria-live="polite"></div>
   <section class="ftg-end" role="region" aria-label={`${v.title} ${v.level} ${level}`} tabindex="-1" hidden>
+    <figure class="ftg-art ftg-hall" aria-hidden="true"><span data-art="painted-door-library"></span><span data-art="painted-hero"></span><span data-art="painted-door-hidden"></span><span data-art="painted-carpet-a"></span></figure>
     <figure class="ftg-chart"></figure>
     <p class="ftg-norm" role="img"></p>
     <ol class="ftg-loot" aria-label={l.loot}></ol>

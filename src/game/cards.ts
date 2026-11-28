@@ -1,8 +1,9 @@
 import { rooms } from './engine.ts'
 import { hash, monster } from './gen.ts'
-import { icon, itemOf } from './items.ts'
+import { art, icon, itemOf } from './items.ts'
 import { BINDINGS, clueOf } from './levels/observations.ts'
 import type { Binding } from './levels/observations.ts'
+import { look } from './view.ts'
 import type { Scene, Slim } from './view.ts'
 
 export const ICON: Record<Binding['station'], string> = { lamp: 'lamp', padlock: 'lock', ring: 'ring10', drone: 'drone', crack: 'crack' }
@@ -80,7 +81,7 @@ export const map = (s: Scene) => {
   return `<svg viewBox="${box.join(' ')}" role="group" aria-label="${f(s.l.map, s.visited.size)}">${links.map((d) => { const [x1, y1] = c(all.get(d.a)!); const [x2, y2] = c(all.get(d.b)!); return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${d.kind === 'hidden' ? '#C9962B' : '#2B2620'}" stroke-width="1.5"/>` }).join('')}${cells.map((r) => {
     const [x, y] = c(r)
     const fill = r.id === s.world.gate ? (s.accused.size >= s.world.key ? '#E8C26A' : '#CDB98F') : seen(r.id) ? (r.relation ? TINT[r.relation] : '#F4EEDD') : 'none'
-    const mark = `<rect x="${x - 4}" y="${y - 4}" width="8" height="8" rx="1.5" fill="${fill}" stroke="#2B2620" stroke-width="1"${seen(r.id) || r.id === s.world.gate ? '' : ' stroke-dasharray="2 2"'}/>${s.accused.has(r.id) ? `<circle cx="${x + 4}" cy="${y - 4}" r="2.2" fill="#A8326E"/>` : ''}${r.id === s.room.id ? `<circle cx="${x}" cy="${y}" r="2" fill="#127C80"/>` : ''}`
+    const mark = `<rect x="${x - 4}" y="${y - 4}" width="8" height="8" rx="1.5" fill="${fill}" stroke="#2B2620" stroke-width="1"${seen(r.id) || r.id === s.world.gate ? '' : ' stroke-dasharray="2 2"'}/>${seen(r.id) ? `<image href="${art(`painted-wall-${look(s.world, r).type}`)}" x="${x - 2.5}" y="${y - 2.5}" width="5" height="5" preserveAspectRatio="xMidYMid slice"/><rect x="${x - 2.5}" y="${y - 2.5}" width="5" height="5" fill="none" stroke="#2B2620" stroke-width="0.5"/>` : ''}${s.accused.has(r.id) ? `<circle cx="${x + 4}" cy="${y - 4}" r="2.2" fill="#A8326E"/>` : ''}${r.id === s.room.id ? `<circle cx="${x}" cy="${y}" r="1.4" fill="#127C80" stroke="#F6EFDD" stroke-width="0.6"/>` : ''}`
     return seen(r.id) && r.id !== s.room.id ? `<a href="#" data-cell data-go="${r.id}" aria-label="${f(s.l.room, ids.indexOf(r.id) + 1)}">${mark}</a>` : `<g data-cell>${mark}</g>`
   }).join('')}</svg>`
 }

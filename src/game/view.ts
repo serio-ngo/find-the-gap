@@ -26,8 +26,8 @@ const BAND = 7
 const mix = (s: string) => { let n = hash(s); n = Math.imul(n ^ (n >>> 16), 0x45d9f3b); n = Math.imul(n ^ (n >>> 16), 0x45d9f3b); return (n ^ (n >>> 16)) >>> 0 }
 const DECOR = ['crack', 'sprout', 'dirt', 'stain', 'pebbles']
 const TYPES = ['archive', 'vault', 'hall', 'greenhouse', 'cavern', 'workshop']
-const CARPET: Record<string, string> = { archive: '#E0CC9E', hall: '#C9D6D3' }
-export const ART = [...TYPES.flatMap((t) => [`wall-${t}`, `door-${t}`, ...[...'abcd'].map((v) => `floor-${t}-${v}`)]), ...DECOR.flatMap((k) => [...'abcd'].map((v) => `mark-${k}-${v}`))]
+const CARPET: Record<string, string> = { archive: 'painted-carpet-a', hall: 'painted-carpet-b' }
+export const ART = [...TYPES.flatMap((t) => [`wall-${t}`, `door-${t}`, ...[...'abcd'].map((v) => `floor-${t}-${v}`)]), ...DECOR.flatMap((k) => [...'abcd'].map((v) => `mark-${k}-${v}`)), ...TYPES.flatMap((t) => [`painted-wall-${t}`, `painted-door-${t}`]), ...Object.values(CARPET), 'painted-door-library', 'painted-door-hidden', 'painted-hero']
 
 export const look = (world: World, room: Room) => {
   const vault = world.wings.flatMap((x) => x.suites.filter((u) => u.id === 'vault' && u.rooms.some((r) => r.id === room.id)).map(() => x.grid))
@@ -159,8 +159,7 @@ const floor = (s: Scene) => {
   const rect = (fill: string, x = 0, y = 0, w = W, h = H) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`
   const { grid, type, carpet } = look(world, room)
   const cells = Array.from({ length: lay.w * lay.h }, (_, i) => `<use href="#ftg-f${tile(room, i % lay.w, Math.floor(i / lay.w))}" x="${P + T * (i % lay.w)}" y="${P + T * Math.floor(i / lay.w)}"/>`)
-  const c0 = mix(`${room.id}/carpet`)
-  const rug = carpet ? [`fill="${carpet}"`, 'fill="url(#rg-hatch)" opacity="0.3"', 'fill="none" stroke="#2B2620" stroke-width="2"'].map((paint) => `<rect x="${P + (c0 % (lay.w - 6)) * T + 6}" y="${P + T + 6}" width="${5 * T - 12}" height="${(lay.h - 2) * T - 12}" ${paint}/>`).join('') : ''
+  const rug = carpet && !lay.monsters.length ? `<rect x="${P + 2 * T}" y="${P + 2 * T}" width="${fw - 4 * T}" height="${fh - 4 * T}" fill="#F6EFDD" stroke="#2B2620" stroke-width="2.5"/><image href="${art(carpet)}" x="${P + 2 * T + 8}" y="${P + 2 * T + 8}" width="${fw - 4 * T - 16}" height="${fh - 4 * T - 16}" preserveAspectRatio="xMidYMid slice"/>` : ''
   const lines = `<path d="${Array.from({ length: lay.w + 1 }, (_, i) => `M${P + T * i},${P}V${P + fh}`).join('')}${Array.from({ length: lay.h + 1 }, (_, j) => `M${P},${P + T * j}H${P + fw}`).join('')}" stroke="#2B2620" stroke-width="1" opacity="0.16"/>`
   const col0 = P + fw / 2 - Math.ceil(grid.length / 7) * 11
   const doors = lay.doors.map((d, i) => {
@@ -188,6 +187,9 @@ export const paint = (root: HTMLElement, s: Scene) => {
     room.style.setProperty('--w', String(lay.w * T + 2 * P))
     room.style.setProperty('--h', String(lay.h * T + 2 * P))
     room.innerHTML = floor(s)
+    const { type } = look(s.world, s.room)
+    q('.ftg-banner').innerHTML = `<span></span><img src="${art(`painted-door-${type}`)}" alt="">`
+    q('.ftg-banner span').style.backgroundImage = `url(${art(`painted-wall-${type}`)})`
     all('.ftg-hot').forEach((e) => { [e.style.left, e.style.top, e.style.width, e.style.height] = e.dataset.pc!.split(' ') as [string, string, string, string] })
   }
   const at = reach(lay, s.at)

@@ -9,7 +9,7 @@ import { aimTracker } from './aim.ts'
 import { bindInput } from './input.ts'
 import { load, save } from './stats.ts'
 import { showResult } from './debrief.ts'
-import { ICONS, itemOf, keep } from './items.ts'
+import { art, ICONS, itemOf, keep } from './items.ts'
 import type { Item } from './items.ts'
 import { esc } from './chart.ts'
 import { f } from './cards.ts'
@@ -40,7 +40,9 @@ const calmBtn = $('.ftg-calm')
 const studyBtn = $('.ftg-study')
 const boardEl = $<HTMLFormElement>('.ftg-board')
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
-for (const n of [...ART, ...Object.values(ICONS)]) keep(n).catch(() => {})
+const dress = () => root.querySelectorAll<HTMLElement>('[data-art]').forEach((e) => (e.style.backgroundImage = `url(${art(e.dataset.art!)})`))
+dress()
+Promise.all([...ART, ...Object.values(ICONS)].map((n) => keep(n).catch(() => {}))).then(dress)
 
 let room = byId.get(world.start)!
 let lay = layout(world, room, rows)
