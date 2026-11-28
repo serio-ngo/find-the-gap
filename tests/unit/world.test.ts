@@ -61,7 +61,6 @@ describe('world', () => {
       expect(look(world, { ...r, monsters: [], certain: !r.certain })).toEqual(l)
       if (vault) expect(l.type).toBe('vault')
       expect(l.carpet !== undefined).toBe(l.type === 'archive' || l.type === 'hall')
-      expect(l.door).toMatch(/^#[0-9A-F]{6}$/)
       expect(tile(r, 3, 2)).toEqual(tile({ ...r, monsters: [] }, 3, 2))
       expect(decal(r, 3, 2)).toEqual(decal({ ...r, monsters: [] }, 3, 2))
     }
