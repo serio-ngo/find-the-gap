@@ -64,7 +64,7 @@
 .ftg-ring { fill: none; stroke: var(--gold); stroke-width: 3; stroke-dasharray: 6 5; display: none; }
 .ftg-seal { display: none; }
 [data-near] > .ftg-ring, [data-picked] > .ftg-ring, [data-picked] > .ftg-seal { display: inline; }
-.ftg-mon[data-picked] > svg { filter: grayscale(1); opacity: 0.6; }
+.ftg-mon[data-picked] > svg { filter: url(#ftg-gray); opacity: 0.6; }
 .ftg-st:not([data-read]) { display: none; }
 .ftg-spot[data-dug] { opacity: 0.3; }
 .ftg-sheet .ftg-col[data-own] { outline: 2px dashed var(--teal); outline-offset: 2px; border-radius: 6px; }
