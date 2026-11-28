@@ -60,8 +60,7 @@ test('a monster beside you tells how many of its items are found', async ({ page
   const r = await begin(page)
   await r.go(t1!.id)
   const own = r.lay.items.filter((x) => x.m === 0).length
-  await r.monster(0)
-  expect(reach(r.lay, r.at).station).toBe(-1)
+  await r.walk((p) => reach(r.lay, p).monsters.join() === '0' && reach(r.lay, p).station < 0)
   const got = r.lay.items.filter((x) => x.m === 0 && r.reads.get(t1!.id)?.some((c) => c % BINDINGS.length === x.code % BINDINGS.length)).length
   await expect(page.locator('.ftg-sheet')).toHaveAccessibleName(l.found!.replace('{n}', '1').replace('{a}', String(got)).replace('{t}', String(own)))
   await expect(page.locator('.ftg-sheet .ftg-clue')).toHaveCount(own)
