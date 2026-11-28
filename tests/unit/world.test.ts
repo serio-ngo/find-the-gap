@@ -89,6 +89,18 @@ describe('world', () => {
     }
   })
 
+  it('fits a monster room in 14 by 4 cells, keeps monsters a cell apart and hides each item near its own monster', () => {
+    const d = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y))
+    const far: number[] = []
+    for (const room of rooms) {
+      const lay = layout(world, room, byId)
+      expect([lay.w, lay.h]).toEqual([14, 4])
+      lay.monsters.forEach((a, i) => lay.monsters.slice(i + 1).forEach((b) => expect(d(a, b)).toBeGreaterThan(1)))
+      far.push(...lay.items.map((o) => d(o, lay.monsters[o.m]!)))
+    }
+    expect(far.filter((v) => v > 2).length / far.length).toBeLessThan(0.05)
+  })
+
   it('places no row of the curation list', () => {
     const placed = new Set(rooms.flatMap((r) => r.monsters))
     for (const id of Object.keys(curation)) expect(placed.has(id)).toBe(false)

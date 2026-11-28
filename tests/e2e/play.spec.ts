@@ -88,6 +88,7 @@ test('stamping a monster beside you adds one key part, once per room', async ({ 
   }
   await expect(page.locator('.ftg-branch svg')).toHaveAccessibleName(branch(1))
   await expect(page.locator('.ftg-mon[data-picked]')).toHaveCount(1)
+  await expect(page.locator('.ftg-mon[data-picked] > svg')).toHaveCSS('filter', 'grayscale(1)')
   await page.keyboard.press('Enter')
   await expect(page.locator('.ftg-mon[data-picked]')).toHaveCount(1)
   expect(await collected(page, '.ftg-hud')).toBe(1)

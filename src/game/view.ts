@@ -18,11 +18,12 @@ export type Scene = {
 
 export const T = 64
 export const P = 56
-export const ROWS = 10
+export const ROWS = 5
+const HALL = 7
 const px = (v: number) => P + T * v + T / 2
 const LEVEL = ['#E2DBC5', '#A8D8A0', '#5CB86A', '#3A9A50', '#23703A']
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
-const BAND = 7
+const BAND = 3
 const mix = (s: string) => { let n = hash(s); n = Math.imul(n ^ (n >>> 16), 0x45d9f3b); n = Math.imul(n ^ (n >>> 16), 0x45d9f3b); return (n ^ (n >>> 16)) >>> 0 }
 const DECOR = ['crack', 'sprout', 'dirt', 'stain', 'pebbles']
 const TYPES = ['archive', 'vault', 'hall', 'greenhouse', 'cavern', 'workshop']
@@ -64,7 +65,7 @@ const joined = (w: number, h: number, objs: Set<string>) => {
 export const layout = (world: World, room: Room, rows: Map<string, Slim>): Lay => {
   const all = new Map(rooms(world).map((r) => [r.id, r]))
   const trunk = world.wings.find((x) => x.trunk.includes(room.id))?.trunk ?? []
-  const w = room.monsters.length ? 4 * BAND + 2 : 9
+  const w = room.monsters.length ? 4 * BAND + 2 : HALL
   const h = room.monsters.length ? 4 : ROWS
   const objs = new Set<string>()
   const cells = Array.from({ length: h * (w - 2) }, (_, i) => ({ x: (i % (w - 2)) + 1, y: Math.floor(i / (w - 2)) }))
@@ -81,7 +82,7 @@ export const layout = (world: World, room: Room, rows: Map<string, Slim>): Lay =
   const found = room.monsters.map((id, m) => ({ m, id, p: place(rows.get(id) as Row) })).sort((a, b) => (a.id < b.id ? -1 : 1))
   const monsters: Spot[] = []
   found.forEach(({ m, p }) => {
-    monsters[m] = put((c) => { const b = Math.floor((c.x - 1) / BAND); return ((b - p.band + 4) % 4) * 1000 + 10 * Math.abs(c.y - p.y) + Math.abs(c.x - (1 + BAND * b + 3)) })
+    monsters[m] = put((c) => { const b = Math.floor((c.x - 1) / BAND); return +monsters.some((o) => o && near(o, c)) * 1e5 + ((b - p.band + 4) % 4) * 1000 + 10 * Math.abs(c.y - p.y) + Math.abs(c.x - (1 + BAND * b + (BAND >> 1))) })
   })
   const used = new Set<string>()
   const doors = world.doors.flatMap((d): Gate[] => {
@@ -99,8 +100,13 @@ export const layout = (world: World, room: Room, rows: Map<string, Slim>): Lay =
   })
   const owned = found.flatMap(({ m, p }) => p.items.map((field) => ({ m, i: BINDINGS.findIndex((b) => b.field === field) })))
   const free = cells.filter((c) => !objs.has(`${c.x},${c.y}`) && ![{ x: w >> 1, y: h - 1 }, ...doors.map((d) => ({ x: clamp(d.x, 0, w - 1), y: clamp(d.y, 0, h - 1) }))].some((e) => e.x === c.x && e.y === c.y)).sort((a, b) => mix(`${room.id}:${a.x},${a.y}`) - mix(`${room.id}:${b.x},${b.y}`))
-  const items: Lay['items'] = owned.map(({ m, i }, k) => ({ ...BINDINGS[i]!, ...free[k]!, m, code: m * BINDINGS.length + i }))
-  const spots = free.slice(0, 3 * owned.length).sort((a, b) => a.y - b.y || a.x - b.x).map((c) => ({ ...c, kind: mix(`${room.id}|${c.x},${c.y}`) % DECOR.length }))
+  const pool = new Set(free)
+  const need = monsters.map((_, m) => 3 * owned.filter((o) => o.m === m).length)
+  const mine = monsters.map(() => [] as Spot[])
+  for (let t = 0; t < Math.max(0, ...need); t++) monsters.forEach((o, m) => { if (t < need[m]!) { const c = [...pool].reduce((a, b) => (gap(b, o) < gap(a, o) ? b : a)); pool.delete(c); mine[m]!.push(c) } })
+  mine.forEach((a) => a.sort((p, q) => mix(`${room.id}~${p.x},${p.y}`) - mix(`${room.id}~${q.x},${q.y}`)))
+  const spots = mine.flat().sort((a, b) => a.y - b.y || a.x - b.x).map((c) => ({ ...c, kind: mix(`${room.id}|${c.x},${c.y}`) % DECOR.length }))
+  const items: Lay['items'] = owned.map(({ m, i }) => ({ ...BINDINGS[i]!, ...mine[m]!.shift()!, m, code: m * BINDINGS.length + i }))
   return { w, h, doors, monsters, items, spots }
 }
 
@@ -137,7 +143,8 @@ export const path = (l: Lay, from: Spot, goal: (p: Spot) => boolean, door?: Gate
   return null
 }
 
-const near = (a: Spot, b: Spot) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) <= 1
+const gap = (a: Spot, b: Spot) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y))
+const near = (a: Spot, b: Spot) => gap(a, b) <= 1
 
 export const reach = (l: Lay, at: Spot) => ({
   monsters: l.monsters.flatMap((m, i) => (near(m, at) ? [i] : [])),
@@ -159,7 +166,7 @@ const floor = (s: Scene) => {
   const rect = (fill: string, x = 0, y = 0, w = W, h = H) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`
   const { grid, type, carpet } = look(world, room)
   const cells = Array.from({ length: lay.w * lay.h }, (_, i) => `<use href="#ftg-f${tile(room, i % lay.w, Math.floor(i / lay.w))}" x="${P + T * (i % lay.w)}" y="${P + T * Math.floor(i / lay.w)}"/>`)
-  const rug = carpet && !lay.monsters.length ? `<rect class="ftg-rug" x="${P + 2 * T}" y="${P + 2 * T}" width="${fw - 4 * T}" height="${fh - 4 * T}" fill="#F6EFDD" stroke="#2B2620" stroke-width="2.5"/><image href="${art(carpet)}" x="${P + 2 * T + 8}" y="${P + 2 * T + 8}" width="${fw - 4 * T - 16}" height="${fh - 4 * T - 16}" preserveAspectRatio="xMidYMid slice"/>` : ''
+  const rug = carpet && !lay.monsters.length ? `<rect class="ftg-rug" x="${P + T}" y="${P + T}" width="${fw - 2 * T}" height="${fh - 2 * T}" fill="#F6EFDD" stroke="#2B2620" stroke-width="2.5"/><image href="${art(carpet)}" x="${P + T + 8}" y="${P + T + 8}" width="${fw - 2 * T - 16}" height="${fh - 2 * T - 16}" preserveAspectRatio="xMidYMid slice"/>` : ''
   const lines = `<path d="${Array.from({ length: lay.w + 1 }, (_, i) => `M${P + T * i},${P}V${P + fh}`).join('')}${Array.from({ length: lay.h + 1 }, (_, j) => `M${P},${P + T * j}H${P + fw}`).join('')}" stroke="#2B2620" stroke-width="1" opacity="0.16"/>`
   const col0 = P + fw / 2 - Math.ceil(grid.length / 7) * 11
   const doors = lay.doors.map((d, i) => {
