@@ -152,6 +152,15 @@ test('the end screen shows hits, chance and the stored AI for the four certain r
   await expect(page.locator('.ftg-end')).toBeFocused()
 })
 
+test('a painted rug lies only in an archive or hall room without monsters', async ({ page }) => {
+  const r = await begin(page)
+  await r.go('sh4')
+  await expect(page.locator('.ftg-rug')).toHaveCount(1)
+  await r.go('s85.2')
+  await expect(page.locator('.ftg')).toHaveAttribute('data-room', 's85.2')
+  await expect(page.locator('.ftg-rug')).toHaveCount(0)
+})
+
 test('the game region contains no words', async ({ page }) => {
   const words = () =>
     page.locator('.ftg').evaluate((root) => {
