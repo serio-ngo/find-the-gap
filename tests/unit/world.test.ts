@@ -74,10 +74,10 @@ describe('world', () => {
     expect(cells.filter((v) => v > 0).length / cells.length).toBeGreaterThan(0.04)
   })
 
-  it('hides every item under one of three times as many reachable floor marks', () => {
+  it('hides every item under one of twice as many reachable floor marks', () => {
     for (const room of rooms) {
       const lay = layout(world, room, byId)
-      expect(lay.spots).toHaveLength(3 * lay.items.length)
+      expect(lay.spots).toHaveLength(2 * lay.items.length)
       const seen = new Set([`${lay.w >> 1},${lay.h - 1}`])
       for (const k of seen) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
         const r = step(lay, { x: Number(k.split(',')[0]), y: Number(k.split(',')[1]) }, dx, dy)
@@ -87,6 +87,18 @@ describe('world', () => {
       expect(lay.items.map((o, k) => reach(lay, o).station === k && lay.spots.some((p) => p.x === o.x && p.y === o.y))).not.toContain(false)
       expect(lay.doors.map((d) => entry(lay, d.to)).filter((e) => reach(lay, e).station >= 0)).toEqual([])
     }
+  })
+
+  it('fits a monster room in 14 by 4 cells, spreads monsters at least 3 cells apart and keeps items off the cells beside them', () => {
+    const d = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y))
+    const beside: boolean[] = []
+    for (const room of rooms) {
+      const lay = layout(world, room, byId)
+      expect([lay.w, lay.h]).toEqual([14, 4])
+      lay.monsters.forEach((a, i) => lay.monsters.slice(i + 1).forEach((b) => expect(d(a, b)).toBeGreaterThanOrEqual(3)))
+      beside.push(...lay.items.map((o) => lay.monsters.some((m) => d(o, m) <= 1)))
+    }
+    expect(beside.filter(Boolean).length / beside.length).toBeLessThan(0.01)
   })
 
   it('places no row of the curation list', () => {
