@@ -164,7 +164,7 @@ const floor = (s: Scene) => {
   const { grid, type, door, carpet } = look(world, room)
   const cells = Array.from({ length: lay.w * lay.h }, (_, i) => `<use href="#ftg-f${tile(room, i % lay.w, Math.floor(i / lay.w))}" x="${P + T * (i % lay.w)}" y="${P + T * Math.floor(i / lay.w)}"/>`)
   const c0 = mix(`${room.id}/carpet`)
-  const rug = carpet ? [carpet, 'url(#rg-hatch)'].map((fill) => `<rect x="${P + (c0 % (lay.w - 6)) * T + 6}" y="${P + T + 6}" width="${5 * T - 12}" height="${(lay.h - 2) * T - 12}" fill="${fill}" stroke="#2B2620" stroke-width="2" opacity="${fill === carpet ? 1 : 0.3}"/>`).join('') : ''
+  const rug = carpet ? [`fill="${carpet}"`, 'fill="url(#rg-hatch)" opacity="0.3"', 'fill="none" stroke="#2B2620" stroke-width="2"'].map((paint) => `<rect x="${P + (c0 % (lay.w - 6)) * T + 6}" y="${P + T + 6}" width="${5 * T - 12}" height="${(lay.h - 2) * T - 12}" ${paint}/>`).join('') : ''
   const lines = `<path d="${Array.from({ length: lay.w + 1 }, (_, i) => `M${P + T * i},${P}V${P + fh}`).join('')}${Array.from({ length: lay.h + 1 }, (_, j) => `M${P},${P + T * j}H${P + fw}`).join('')}" stroke="#2B2620" stroke-width="1" opacity="0.16"/>`
   const col0 = P + fw / 2 - Math.ceil(grid.length / 7) * 11
   const doors = lay.doors.map((d, i) => {
