@@ -166,7 +166,7 @@ const floor = (s: Scene) => {
   const doors = lay.doors.map((d, i) => {
     const cx = d.dx ? (d.dx > 0 ? P + fw : P) : px(d.x)
     const cy = d.dy ? (d.dy > 0 ? P + fh : P) : px(d.y)
-    return { cx, cy, svg: `<g class="ftg-door" transform="translate(${cx},${cy}) rotate(${d.dx > 0 ? 90 : d.dx < 0 ? -90 : d.dy > 0 ? 180 : 0})"><g class="ftg-arch"><image href="${art(`door-${type}`)}" x="-22" y="-56" width="44" height="56" preserveAspectRatio="none"/><use href="#rg-branch"/></g><use class="ftg-crack" href="#rg-i-crack" x="-14" y="-30" width="28" height="28"/></g>`, i }
+    return { cx, cy, svg: `<g class="ftg-door" transform="translate(${cx},${cy}) rotate(${d.dx > 0 ? 90 : d.dx < 0 ? -90 : d.dy > 0 ? 180 : 0})"><g class="ftg-arch"><image href="${art(`door-${type}`)}" x="-22" y="-56" width="44" height="56" preserveAspectRatio="none"/><use href="#rg-branch"/></g><path class="ftg-crack" d="M3,6 L8,11 L6,14 L12,17 L15,13 L21,19" transform="translate(-14,-30) scale(1.1667)" stroke="#A8326E" stroke-width="2" fill="none"/></g>`, i }
   })
   const stations = lay.items.map((_, i) => `<g class="ftg-st" data-st="${i}"></g>`)
   const spots = lay.spots.map((p, i) => `<g class="ftg-spot" data-spot="${i}" transform="translate(${px(p.x)},${px(p.y)})">${((d) => `<image href="${art(`mark-${DECOR[p.kind]}-${d.variant}`)}" x="-24" y="-24" width="48" height="48" transform="rotate(${p.kind === 1 ? 0 : d.turn})"/>`)(decal(room, p.x, p.y))}</g>`)
