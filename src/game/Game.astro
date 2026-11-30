@@ -21,7 +21,7 @@ const paths = {
 ---
 <section class="ftg" data-phase="start" data-level={level} data-lang={lang} data-api={api} data-edition={await edition(world, rows)} data-next={`${path}/${level + 1}`} data-strings={JSON.stringify({ v, l })}>
   <svg width="0" height="0" style="position: absolute" aria-hidden="true" focusable="false"><defs>
-<pattern id="rg-hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="4" stroke="#2B2620" stroke-width="0.9" opacity="0.5"></line></pattern>
+<g id="ftg-monster-art"></g>
 <symbol id="rg-i-lamp" viewBox="0 0 24 24"><circle cx="12" cy="14" r="10" fill="#F2A65A" opacity="0.22"></circle><line x1="12" y1="24" x2="12" y2="19" stroke="#2B2620" stroke-width="2"></line><rect x="7" y="9" width="10" height="10" rx="2" fill="#F4ECD8" stroke="#2B2620" stroke-width="1.8"></rect><polygon points="6,9 18,9 12,4" fill="#2B2620"></polygon><path d="M12,10.5 C14.8,12.8 14.8,15.2 12,17 C9.2,15.2 9.2,12.8 12,10.5 Z" fill="#F2A65A" stroke="#B5651D" stroke-width="0.8"></path></symbol>
 <symbol id="rg-i-smoke" viewBox="0 0 24 24"><line x1="12" y1="24" x2="12" y2="19" stroke="#2B2620" stroke-width="2"></line><rect x="7" y="9" width="10" height="10" rx="2" fill="#DCD3BF" stroke="#2B2620" stroke-width="1.8"></rect><polygon points="6,9 18,9 12,4" fill="#2B2620"></polygon><path d="M12,4 c-3,-1.5 2.5,-2.5 0,-4" stroke="#7D746A" stroke-width="1.4" fill="none"></path><path d="M10,15 h4" stroke="#7D746A" stroke-width="1.4"></path></symbol>
 <symbol id="rg-i-lock" viewBox="0 0 24 24"><path d="M8,11 V8 a4,4 0 0 1 8,0 V11" stroke="#2B2620" stroke-width="2" fill="none"></path><rect x="6" y="11" width="12" height="9" rx="2" fill="#D8C9A3" stroke="#2B2620" stroke-width="1.8"></rect><circle cx="12" cy="15" r="1.4" fill="#2B2620"></circle></symbol>
@@ -49,7 +49,7 @@ const paths = {
   </div>
   <div class="ftg-field">
     <div class="ftg-room"></div>
-    <div class="ftg-start"><figure class="ftg-art ftg-gate" aria-hidden="true"><span data-art="painted-door-hall"><span data-art="painted-hero"></span></span></figure><button class="ftg-play" aria-label={l.play}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d={paths.play} /></svg></button></div>
+    <div class="ftg-start"><figure class="ftg-art ftg-gate" aria-hidden="true"><span data-art="git-hero-portrait"></span></figure><button class="ftg-play" aria-label={l.play}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d={paths.play} /></svg></button></div>
     <div class="ftg-pause" hidden><button class="ftg-resume" data-act="pause" aria-label={l.resume}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d={paths.play} /></svg></button></div>
   </div>
   <div class="ftg-lower">

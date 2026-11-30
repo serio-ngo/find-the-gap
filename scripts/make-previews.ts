@@ -1,17 +1,17 @@
 import { chromium } from '@playwright/test'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { encounters, rowMap } from '../src/game/engine.ts'
-import { monster } from '../src/game/gen.ts'
+import { monster, monsterDefs } from '../src/game/gen.ts'
 import { rows } from '../src/game/levels/rows.ts'
 import { world } from '../src/game/levels/world.ts'
-
-const hatch = '<svg width="0" height="0"><defs><pattern id="rg-hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="4" stroke="#2B2620" stroke-width="0.9" opacity="0.5"/></pattern></defs></svg>'
 
 export const html = () => {
   const map = rowMap(rows)
   const room = encounters(world).find((r) => r.certain)!
   const row = (id: string) => `<div style="width:${100 / room.monsters.length}%">${monster(map.get(id)!)}</div>`
-  return `<body style="margin:0;width:1200px;height:630px;display:flex;align-items:center;background:#E8DCC0">${hatch}${room.monsters.map(row).join('')}</body>`
+  const defs = monsterDefs((name) => `data:image/webp;base64,${readFileSync(new URL(`../src/game/art/${name}.webp`, import.meta.url)).toString('base64')}`)
+  return `<body style="margin:0;width:1200px;height:630px;display:flex;align-items:center;background:#E8DCC0"><svg width="0" height="0" style="position:absolute"><defs>${defs}</defs></svg>${room.monsters.map(row).join('')}</body>`
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
