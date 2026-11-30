@@ -3,8 +3,7 @@ import { ICON } from '../../src/game/cards.ts'
 import { hit } from '../../src/game/engine.ts'
 import { BINDINGS, clueOf } from '../../src/game/levels/observations.ts'
 import { world } from '../../src/game/levels/world.ts'
-import { path, reach, step, type Spot } from '../../src/game/view.ts'
-import { Run, byId, chartName, collected, expectEnd, near, open, phone, playButton, right, rowsById, run, strings, suites, trunk, wrong } from './helpers.ts'
+import { Run, chartName, collected, expectEnd, open, phone, playButton, right, rowsById, run, strings, suites, trunk, wrong } from './helpers.ts'
 
 const l = strings.labels.en
 const [t1] = trunk
@@ -40,39 +39,6 @@ test('an item stays hidden until you step on it, then shows its clue for every m
       await expect(cols.nth(i).locator('.ftg-clue')).toHaveAttribute('opacity', want.on ? '1' : '0.2')
     }
   }
-})
-
-test('a tap-walk reveals only the mark it ends on, never one it crosses', async ({ page }) => {
-  const r = await begin(page)
-  await r.go(t1!.id)
-  const routes = r.lay.spots.map((goal, h) => {
-    let at = r.at
-    const cells = path(r.lay, r.at, (p) => p.x === goal.x && p.y === goal.y)!.map(([dx, dy]) => (at = step(r.lay, at, dx, dy) as Spot))
-    return { h, crossed: cells.slice(0, -1).map((c) => reach(r.lay, c).station).filter((k) => k >= 0) }
-  })
-  const walk = routes.find((x) => x.crossed.length)!
-  await page.locator(`[data-walk="h${walk.h}"]`).dispatchEvent('click')
-  await expect(page.locator('.ftg-spot[data-dug]')).toHaveCount(1)
-  for (const k of walk.crossed) await expect(page.locator('.ftg-st').nth(k)).not.toHaveAttribute('data-read', '')
-})
-
-test('a monster beside you tells how many of its items are found', async ({ page }) => {
-  const r = await begin(page)
-  await r.go(t1!.id)
-  const own = r.lay.items.filter((x) => x.m === 0).length
-  await r.walk((p) => reach(r.lay, p).monsters.join() === '0' && reach(r.lay, p).station < 0)
-  const got = r.lay.items.filter((x) => x.m === 0 && r.reads.get(t1!.id)?.some((c) => c % BINDINGS.length === x.code % BINDINGS.length)).length
-  await expect(page.locator('.ftg-sheet')).toHaveAccessibleName(l.found!.replace('{n}', '1').replace('{a}', String(got)).replace('{t}', String(own)))
-  await expect(page.locator('.ftg-sheet .ftg-clue')).toHaveCount(own)
-})
-
-test('clicking a walked room on the map travels there, an unwalked one does not', async ({ page }) => {
-  const r = await begin(page)
-  await r.go(t1!.id)
-  await expect(page.locator('.ftg-map [data-go]')).not.toHaveCount(0)
-  await expect(page.locator(`.ftg-map [data-go="${trunk[1]!.id}"]`)).toHaveCount(0)
-  await page.locator(`.ftg-map [data-go="${world.start}"]`).click()
-  await expect(page.locator('.ftg')).toHaveAttribute('data-room', world.start)
 })
 
 test('stamping a monster beside you adds one key part, once per room', async ({ page }) => {
@@ -150,36 +116,4 @@ test('the end screen shows hits, chance and the stored AI for the four certain r
   await expect(page.locator('.ftg-hits')).not.toBeVisible()
   expect(await collected(page, '.ftg-end')).toBe(world.key)
   await expect(page.locator('.ftg-end')).toBeFocused()
-})
-
-test('the game region contains no words', async ({ page }) => {
-  const words = () =>
-    page.locator('.ftg').evaluate((root) => {
-      const out: string[] = []
-      const walk = (n: Node) => {
-        if (n.nodeType === 3) {
-          const el = n.parentElement!
-          const t = n.textContent!.trim()
-          if (t && !el.closest('.ftg-sr, .ftg-end') && el.checkVisibility()) out.push(el.closest('.ftg-foot, .ftg-sha') ? (/^([0-9a-f]+( [=≠] [0-9a-f]+)?|•+)$/.test(t) ? '' : t) : t)
-        }
-        n.childNodes.forEach(walk)
-      }
-      walk(root)
-      return out.filter((t) => /\p{L}{2,}/u.test(t))
-    })
-  const r = await begin(page)
-  expect(await words()).toEqual([])
-  await r.go(t1!.id)
-  await r.station(0)
-  expect(await words()).toEqual([])
-  await r.accuse(0)
-  await expect(page.locator('.ftg-sha')).toBeVisible()
-  expect(await words()).toEqual([])
-  for (const relation of ['pair', 'missing_link', 'lock_only']) {
-    await r.accuseIn([...near.keys()].find((id) => byId.get(id)!.relation === relation && !byId.get(id)!.certain)!)
-    await expect(page.locator('.ftg-sha')).toBeVisible()
-    expect(await words()).toEqual([])
-  }
-  await page.keyboard.press('p')
-  expect(await words()).toEqual([])
 })

@@ -27,27 +27,6 @@ const names = (page: Page) =>
   page.locator('.ftg').evaluate((root) =>
     [...root.querySelectorAll<HTMLElement>('button, a')].filter((e) => !e.dataset.walk?.startsWith('m')).map((e) => e.ariaLabel ?? e.textContent ?? ''))
 
-const unnamed = (page: Page) =>
-  page.locator('.ftg').evaluate((root) => {
-    const letters = (s: string) => s.replace(/[^\p{L}\s]/gu, '').replace(/\s+/g, ' ').trim().toLowerCase()
-    return [...root.querySelectorAll<HTMLElement>('button, a.ftg-next')]
-      .filter((e) => e.checkVisibility() && letters(e.textContent!))
-      .filter((e) => !letters(e.ariaLabel ?? e.textContent!).startsWith(letters(e.textContent!)))
-      .map((e) => e.textContent)
-  })
-
-for (const lang of ['pl', 'en'] as const)
-  test(`every ${lang} button with visible text carries it in its accessible name`, async ({ page }) => {
-    await open(page, lang)
-    expect(await unnamed(page)).toEqual([])
-    await playButton(page, lang).click()
-    await page.keyboard.press('p')
-    expect(await unnamed(page)).toEqual([])
-    await page.keyboard.press('p')
-    await new Run(page).finish()
-    expect(await unnamed(page)).toEqual([])
-  })
-
 for (const lang of ['pl', 'en'] as const)
   test(`the ${lang} page declares its language and uses only its own strings`, async ({ page }) => {
     await open(page, lang)

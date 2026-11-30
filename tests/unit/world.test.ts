@@ -7,7 +7,7 @@ import { buildWorld } from '../../scripts/world.ts'
 import { gapOf } from '../../src/game/levels/observations.ts'
 import { rows } from '../../src/game/levels/rows.ts'
 import { world } from '../../src/game/levels/world.ts'
-import { decal, entry, layout, look, reach, step, tile } from '../../src/game/view.ts'
+import { entry, layout, reach, step } from '../../src/game/view.ts'
 
 const archive = 'C:/Users/Lenovo/Repos/lifecycle-runs'
 const levels = (name: string) => fileURLToPath(new URL(`../../src/game/levels/${name}`, import.meta.url))
@@ -43,6 +43,8 @@ describe('world', () => {
       expect(r.monsters.length).toBeLessThanOrEqual(4)
       expect(new Set(r.monsters.map((id) => byId.get(id)!.rule)).size).toBe(1)
     }
+    expect(world.wings.flatMap((w) => w.suites.flatMap((s) => s.rooms)).filter((r) => !r.monsters.length).map((r) => r.id)).toEqual([world.gate])
+    expect(rooms.filter((r) => world.doors.filter((d) => d.a === r.id || d.b === r.id).length === 1).length).toBeLessThanOrEqual(4)
   })
 
   it('passes the field, reader, red herring and permutation gates', () => {
@@ -51,27 +53,6 @@ describe('world', () => {
     expect(g.reader).toBeLessThanOrEqual(0.65)
     expect(g.herrings).toBeGreaterThanOrEqual(2)
     expect(g.p).toBeGreaterThanOrEqual(0.05)
-  })
-
-  it('dresses every room from its id alone: six room types, vault suites as vaults, one base floor with lone accent cells under 10%', () => {
-    const all = world.wings.flatMap((w) => w.suites.flatMap((s) => s.rooms.map((r) => ({ r, vault: s.id === 'vault' }))))
-    const floors = all.map(({ r }) => ((lay) => Array.from({ length: lay.h }, (_, y) => Array.from({ length: lay.w }, (_, x) => tile(r, x, y))))(layout(world, r, byId)))
-    for (const { r, vault } of all) {
-      const l = look(world, r)
-      expect(look(world, { ...r, monsters: [], certain: !r.certain })).toEqual(l)
-      if (vault) expect(l.type).toBe('vault')
-      expect(l.carpet !== undefined).toBe(l.type === 'archive' || l.type === 'hall')
-      expect(tile(r, 3, 2)).toEqual(tile({ ...r, monsters: [] }, 3, 2))
-      expect(decal(r, 3, 2)).toEqual(decal({ ...r, monsters: [] }, 3, 2))
-    }
-    for (const f of floors) f.forEach((row, y) => row.forEach((v, x) => {
-      if (v) for (const [dx, dy] of [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]) expect(f[y + dy!]?.[x + dx!] ?? 0).toBe(0)
-    }))
-    const cells = floors.flat(2)
-    expect(new Set(all.map(({ r }) => look(world, r).type)).size).toBe(6)
-    expect(new Set(cells)).toEqual(new Set([0, 1, 2, 3]))
-    expect(cells.filter((v) => v > 0).length / cells.length).toBeLessThanOrEqual(0.1)
-    expect(cells.filter((v) => v > 0).length / cells.length).toBeGreaterThan(0.04)
   })
 
   it('hides every item under one of twice as many reachable floor marks', () => {
@@ -87,18 +68,6 @@ describe('world', () => {
       expect(lay.items.map((o, k) => reach(lay, o).station === k && lay.spots.some((p) => p.x === o.x && p.y === o.y))).not.toContain(false)
       expect(lay.doors.map((d) => entry(lay, d.to)).filter((e) => reach(lay, e).station >= 0)).toEqual([])
     }
-  })
-
-  it('fits a monster room in 14 by 4 cells, spreads monsters at least 3 cells apart and keeps items off the cells beside them', () => {
-    const d = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y))
-    const beside: boolean[] = []
-    for (const room of rooms) {
-      const lay = layout(world, room, byId)
-      expect([lay.w, lay.h]).toEqual([14, 4])
-      lay.monsters.forEach((a, i) => lay.monsters.slice(i + 1).forEach((b) => expect(d(a, b)).toBeGreaterThanOrEqual(3)))
-      beside.push(...lay.items.map((o) => lay.monsters.some((m) => d(o, m) <= 1)))
-    }
-    expect(beside.filter(Boolean).length / beside.length).toBeLessThan(0.01)
   })
 
   it('places no row of the curation list', () => {

@@ -72,16 +72,7 @@ const certainRooms = (pool: Placed[], all: Row[]) => {
   throw new Error(`no certain draw passes every gate in ${ATTEMPTS} seeds; first failing gate: ${[...why].map(([g, n]) => `${g} ${n}`).join(', ')}`)
 }
 
-const grid = (dates: string[]) => {
-  const day = (d: string) => Math.floor(Date.parse(d) / 864e5)
-  const days = dates.map(day)
-  const first = Math.min(...days) - ((Math.min(...days) + 4) % 7)
-  const weeks = Math.ceil((Math.max(...days) - first + 1) / 7)
-  const counts = Array.from({ length: weeks * 7 }, (_, i) => days.filter((d) => d - first === i).length)
-  return counts.map((c) => Math.ceil((4 * c) / Math.max(...counts)))
-}
-
-type Snapshot = { private: boolean; prs: Record<string, { merged_at: string | null; commits: { at: string }[] }> }
+type Snapshot = { private: boolean; prs: Record<string, { merged_at: string | null }> }
 
 export const buildWorld = ({ observations, cases, snapshots = {} }: { observations: string; cases: string; snapshots?: Record<string, string> }, curation: Record<string, string>): Record<string, string> => {
   const { rows } = toRows(observations, curation)
@@ -121,34 +112,30 @@ export const buildWorld = ({ observations, cases, snapshots = {} }: { observatio
   const link = (a: string, b: string, kind: Door['kind'], git: Door['git']) => doors.push({ a, b, kind, git })
   const wings: Wing[] = repos.map((repo) => {
     const suites = built.get(repo)!
-    const prefix = repo[0]!
-    const halls = Math.ceil(suites.length / 2) + 1
     const trunkWing = repo === TRUNK_REPO
-    const slots = trunkWing
-      ? [`${prefix}h0`, ...Array.from({ length: 4 }, (_, j) => [...Array.from({ length: Math.floor((halls - 1) / 4) + +(j < (halls - 1) % 4) }, () => 'hall'), `t${j + 1}`]).flat(), 'gate']
-      : Array.from({ length: halls - 1 }, () => 'hall')
-    let hall = 1
-    const ids = slots.map((s) => (s === 'hall' ? `${prefix}h${hall++}` : s))
-    const x0 = trunkWing ? 0 : -(ids.length + 1) * pitch
+    const ids = trunkWing ? [...picks.map((_, k) => `t${k + 1}`), 'gate'] : []
+    const x0 = trunkWing ? 0 : -(Math.ceil(suites.length / 2) + 1) * pitch
     const at = new Map(ids.map((id, k) => [id, x0 + k * pitch]))
     ids.slice(1).forEach((id, k) => link(ids[k]!, id, 'open', id === 'gate' ? 'merge' : 'parent'))
-    const anchors = ids.filter((id) => /h\d+$/.test(id))
+    let prev = ''
     const made: Suite[] = suites.map((s, i) => {
       const above = i % 2 === 0
-      const anchor = anchors[trunkWing ? 1 + (i >> 1) : i >> 1]!
-      const cells = s.plan.map((_, k): [number, number] => [at.get(anchor)! + (k >> 1), above ? -1 - (k % 2) : 1 + (k % 2)])
+      const anchor = trunkWing ? ids[i >> 1]! : prev
+      if (trunkWing && !anchor?.startsWith('t')) throw new Error(`${repo} has ${suites.length} suites, more than two per certain room`)
+      const cells = s.plan.map((_, k): [number, number] => [x0 + (i >> 1) * pitch + (k >> 1), above ? -1 - (k % 2) : 1 + (k % 2)])
       const rooms = s.plan.map((p, k) => room(`${s.id}.${k}`, cells[k]!, p.rows, false, p.rel))
-      link(anchor, rooms[0]!.id, 'open', 'parent')
-      rooms.forEach((a, i) => rooms.slice(i + 1).forEach((b) => { if (Math.abs(b.cell[0] - a.cell[0]) + Math.abs(b.cell[1] - a.cell[1]) === 1) link(a.id, b.id, 'open', 'parent') }))
+      if (anchor) link(anchor, rooms[0]!.id, 'open', 'parent')
+      prev = rooms[0]!.id
+      const odd = rooms.length % 2 ? rooms.at(-2) : undefined
+      rooms.forEach((a, i) => rooms.slice(i + 1).forEach((b) => { if (Math.abs(b.cell[0] - a.cell[0]) + Math.abs(b.cell[1] - a.cell[1]) === 1 || (a === odd && b === rooms.at(-1))) link(a.id, b.id, 'open', 'parent') }))
       return { id: s.id, prs: s.prs, origin: [Math.min(...cells.map((c) => c[0])), Math.min(...cells.map((c) => c[1]))], rooms }
     })
     const cell = (id: string): [number, number] => [at.get(id)!, 0]
     const pseudo = (id: string, prs: Room[]): Suite => ({ id, prs: [], origin: prs[0]!.cell, rooms: prs })
-    const hallRooms = ids.filter((id) => /h\d+$/.test(id) || id === 'gate').map((id) => room(id, cell(id)))
     const certain = ids.filter((id) => id.startsWith('t')).map((id, k) => room(id, cell(id), picks[k], true, 'odd_revision'))
     return {
-      id: repo, repo: `serio-ngo/${repo}`, trunk: ids, grid: grid(snaps.has(repo) ? Object.values(snaps.get(repo)!.prs).flatMap((p) => p.commits.map((c) => c.at)) : info.filter((c) => c.repo.endsWith(`/${repo}`)).map((c) => c.date)),
-      suites: [pseudo('hall', hallRooms), ...trunkWing ? [pseudo('trunk', certain)] : [], ...made, ...trunkWing ? [pseudo('vault', [room('vault', [at.get('gate')!, -1])])] : []],
+      id: repo, repo: `serio-ngo/${repo}`, trunk: ids,
+      suites: [...trunkWing ? [pseudo('trunk', certain), pseudo('gate', [room('gate', cell('gate'))])] : [], ...made],
     }
   })
   const first = (repo: string, last = false) => { const s = built.get(repo)!.filter((x) => defects(repo, x.prs)); return last ? s.at(-1) : s[0] }
@@ -159,7 +146,6 @@ export const buildWorld = ({ observations, cases, snapshots = {} }: { observatio
   const fix = first(TRUNK_REPO, true)
   if (defect && fix && fix !== defect) link(`${defect.id}.0`, `${fix.id}.0`, 'hidden', 'fix')
   const focus = wings[0]!
-  link(focus.trunk.at(-3)!, 'vault', 'hidden', 'vault')
   const head = { archive: { commit: JSON.parse(readFileSync(new URL('deck/provenance.json', import.meta.url), 'utf8')).commit ?? '' }, seed, key: KEY, start: focus.trunk[0]!, gate: 'gate' }
   const flat = wings.flatMap((w) => w.suites.flatMap((s) => s.rooms))
   const reader = gateReport({ wings, bindings: BINDINGS }, rows)
@@ -177,7 +163,7 @@ const output = (head: { archive: { commit: string }; seed: number; key: number; 
     `  bindings: ${j(BINDINGS)}, doors,`,
     '  wings: [',
     ...wings.flatMap((w) => [
-      `    { "id": ${j(w.id)}, "repo": ${j(w.repo)}, "trunk": ${j(w.trunk)}, "grid": ${j(w.grid)}, "suites": [`,
+      `    { "id": ${j(w.id)}, "repo": ${j(w.repo)}, "trunk": ${j(w.trunk)}, "suites": [`,
       ...w.suites.flatMap((s) => [`      { "id": ${j(s.id)}, "prs": ${j(s.prs)}, "origin": ${j(s.origin)}, "rooms": [`, ...s.rooms.map((r) => `        ${j(r)},`), '      ] },']),
       '    ] },',
     ]),

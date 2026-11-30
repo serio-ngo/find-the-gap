@@ -95,7 +95,7 @@ export const validate = (ks: string[], answer: AiPick | undefined): AiPick => {
 
 export const content = (w: World, rows: Row[]): unknown => {
   const m = rowMap(rows)
-  return [MODEL, w, rows, encounters(w).map((r) => roomBody(r, m))]
+  return [MODEL, encounters(w).map((r) => [r.id, roomBody(r, m)])]
 }
 
 export const canonical = (v: unknown): string =>

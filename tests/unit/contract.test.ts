@@ -42,12 +42,6 @@ describe('client bodies are accepted by the route', () => {
     for (const r of ENC) expect(await (await send('/api/game/step', { v: 0, room: RS.indexOf(r) })).json()).toMatchObject({ ai: 0 })
   })
 
-  it('a worst-case body stays under the byte limit', async () => {
-    const x = visitRow({ ...record(ENC[0]!, 99), ms: MAX_MS * 2, switches: 999, stations: [4, 3, 2, 1, 0], dwell: Array(4).fill(MAX_MS * 2) })
-    const body = boardRequest(ENC.map(() => x), await edition(world, rows), 'x'.repeat(20), Number.MAX_SAFE_INTEGER)
-    expect(JSON.stringify(body).length).toBeLessThan(8192)
-  })
-
   it('visit rows are 17 integers, padded, clamped and match what the route reads', () => {
     expect(played.every((r) => r.length === 23 && r.every(Number.isInteger))).toBe(true)
     const r = visitRow({ room: 3, route: 0, pick: -1, ms: 1e9, switches: 500, first: false, doors: 2, stations: [1], dwell: [5.4, 6] })

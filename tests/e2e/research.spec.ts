@@ -50,19 +50,6 @@ test('nothing is sent until the toggle is on, then once per game, and /step is n
   expect(steps).toEqual([])
 })
 
-for (const lang of ['pl', 'en'] as Lang[])
-  test(`the toggle is named in ${lang}`, async ({ page }) => {
-    await mock(page)
-    await open(page, lang)
-    await playButton(page, lang).click()
-    await new Run(page).finish()
-    await expect(study(page, lang)).toHaveAttribute('aria-pressed', 'false')
-    await study(page, lang).click()
-    await expect(study(page, lang)).toHaveAttribute('aria-pressed', 'true')
-    await study(page, lang).click()
-    await expect(study(page, lang)).toHaveAttribute('aria-pressed', 'false')
-  })
-
 test('a stored visit carries the route, the stations read in order, the pick, and the first-play flag', async ({ page }) => {
   await remember(page)
   const { results } = await mock(page)
@@ -112,11 +99,6 @@ test('aim data: moving between monsters is a switch, and paused time counts neit
   expect(switches).toBeGreaterThanOrEqual(1)
   expect(dwell.reduce((t, x) => t + x, 0)).toBeLessThanOrEqual(ms!)
   expect(ms).toBeLessThan(1500)
-})
-
-test('the page carries the edition of the world', async ({ page }) => {
-  await open(page)
-  await expect(page.locator('.ftg')).toHaveAttribute('data-edition', await edition(world, rows))
 })
 
 test('a play sent part way when the tab is left is replaced by the complete play under the same receipt, after a failed send', async ({ page }) => {

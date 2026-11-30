@@ -187,7 +187,7 @@ const start = () => {
   contribute()
   found = new Set()
   accused = new Set()
-  visited = new Set([world.start])
+  visited = new Set()
   dug = new Set()
   recs = new Map()
   order = []
@@ -197,14 +197,12 @@ const start = () => {
   lost = 0
   first = !load('observations', level, undefined, edition)?.plays
   room = byId.get(world.start)!
-  lay = layout(world, room, rows)
-  at = entry(lay)
   delete root.dataset.room
   $('.ftg-end').hidden = true
   $('.ftg-start').hidden = true
   phase('play')
   root.focus({ preventScroll: true })
-  arrive()
+  go(world.start)
 }
 
 const study = () => { try { return localStorage.getItem('ftg:study') === '1' } catch { return false } }

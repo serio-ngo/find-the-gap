@@ -5,8 +5,8 @@ export type RoomId = string
 export type Relation = 'odd_revision' | 'lock_only' | 'missing_link' | 'pair'
 export type Room = { id: RoomId; cell: [number, number]; relation?: Relation; monsters: string[]; certain: boolean; herring: boolean; stage: string[]; clues: string[] }
 export type Suite = { id: string; prs: number[]; origin: [number, number]; rooms: Room[] }
-export type Wing = { id: string; repo: string; trunk: RoomId[]; grid: number[]; suites: Suite[] }
-export type Door = { a: RoomId; b: RoomId; kind: 'open' | 'hidden'; git: 'parent' | 'merge' | 'defect' | 'fix' | 'vault' }
+export type Wing = { id: string; repo: string; trunk: RoomId[]; suites: Suite[] }
+export type Door = { a: RoomId; b: RoomId; kind: 'open' | 'hidden'; git: 'parent' | 'merge' | 'defect' | 'fix' }
 export type Binding = { field: 'job' | 'locks' | 'share' | 'agent' | 'impacts'; station: 'lamp' | 'padlock' | 'ring' | 'drone' | 'crack' }
 export type World = { edition: string; archive: { commit: string }; seed: number; key: number; start: RoomId; gate: RoomId; wings: Wing[]; doors: Door[]; bindings: Binding[] }
 
