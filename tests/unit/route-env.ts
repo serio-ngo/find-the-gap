@@ -22,7 +22,6 @@ export const visitRow = (room: (typeof ENC)[number], i: number, pick = gapSlot(r
 export const visits = (rooms = ENC, pick?: (r: (typeof ENC)[number]) => number) => rooms.map((r, i) => visitRow(r, i, pick?.(r)))
 export const RECEIPT = 2 ** 40 + 7
 export const resultBody = (v: number[][], edition = ED, receipt = RECEIPT) => ({ v: 0, level: 1, visits: v, edition, receipt })
-export const allRooms = (pick?: (r: (typeof ENC)[number]) => number) => visits([...CERTAIN, ...ENC.filter((r) => !r.certain)], pick)
 export const ORIGIN = 'https://example.org'
 
 const weight = (row: unknown[]) => {

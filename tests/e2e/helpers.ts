@@ -41,7 +41,7 @@ export const named = (room: Room, lang: Lang) => {
   })
 }
 
-export const urlPath = (lang: Lang, level = 1) => `${lang === 'en' ? '/en' : ''}/game/${level}/`
+export const urlPath = (lang: Lang, level = 1) => `${lang === 'en' ? '/en' : ''}/game/${level}`
 export const open = (page: Page, lang: Lang = 'en', level = 1) => page.goto(urlPath(lang, level))
 export const playButton = (page: Page, lang: Lang = 'en') => page.getByRole('button', { name: strings.labels[lang].play, exact: true })
 export const expectEnd = (page: Page) => expect(page.locator('.ftg')).toHaveAttribute('data-phase', 'end')
