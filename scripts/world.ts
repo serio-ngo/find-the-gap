@@ -121,7 +121,7 @@ export const buildWorld = ({ observations, cases, snapshots = {} }: { observatio
     const made: Suite[] = suites.map((s, i) => {
       const above = i % 2 === 0
       const anchor = trunkWing ? ids[i >> 1]! : prev
-      if (trunkWing && anchor === 'gate') throw new Error(`${repo} has ${suites.length} suites, more than two per certain room`)
+      if (trunkWing && !anchor?.startsWith('t')) throw new Error(`${repo} has ${suites.length} suites, more than two per certain room`)
       const cells = s.plan.map((_, k): [number, number] => [x0 + (i >> 1) * pitch + (k >> 1), above ? -1 - (k % 2) : 1 + (k % 2)])
       const rooms = s.plan.map((p, k) => room(`${s.id}.${k}`, cells[k]!, p.rows, false, p.rel))
       if (anchor) link(anchor, rooms[0]!.id, 'open', 'parent')
