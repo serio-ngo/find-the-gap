@@ -2,13 +2,14 @@ import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { hit, rooms, rowMap, typicalOf } from '../src/game/engine.ts'
 import { wilson } from '../src/game/stats.ts'
-import { edition, layout5Edition } from '../src/game/eval/version.ts'
+import { EARLIER, edition, roomOf } from '../src/game/eval/version.ts'
 import ai from '../src/game/eval/ai-run.json'
 import { BINDINGS, clueOf, place } from '../src/game/levels/observations.ts'
 import { rows } from '../src/game/levels/rows.ts'
 import { world } from '../src/game/levels/world.ts'
 
 const RS = rooms(world)
+const IDS = RS.map((r) => r.id)
 const ROWS = rowMap(rows)
 const typical = typicalOf(ROWS)
 const index = (field: string) => BINDINGS.findIndex((b) => b.field === field)
@@ -59,7 +60,7 @@ const summarizeEdition = (edition: string, results: StoredResult[], picks: Recor
   const aim: Record<'hit' | 'miss', number[][]> = { hit: [], miss: [] }
   for (const row of results) {
     for (const [at, , pick, ms, switches, first, , ...rest] of JSON.parse(row.waves) as number[][]) {
-      const room = RS[at!]
+      const room = RS[roomOf(edition, at!, IDS)]
       if (!room || pick! < 0) continue
       const stations = rest.slice(0, 12).filter((x) => x >= 0)
       const dwell = rest.slice(12)
@@ -122,13 +123,12 @@ const summarizeEdition = (edition: string, results: StoredResult[], picks: Recor
 
 export const summarize = async (stored: StoredResult[], picks: Record<string, number | null> = ai.picks) => {
   const current = await edition(world, rows)
-  const previous = await layout5Edition(world, rows)
   const currentResults = stored.filter((r) => r.version === current)
-  const previousResults = stored.filter((r) => r.version === previous)
+  const previous = EARLIER.editions.map((e) => summarizeEdition(e, stored.filter((r) => r.version === e), picks)).filter((s) => s.games)
   return {
     ...summarizeEdition(current, currentResults, picks),
     otherEditions: stored.length - currentResults.length,
-    ...(previousResults.length ? { previous: summarizeEdition(previous, previousResults, picks) } : {}),
+    ...(previous.length ? { previous } : {}),
   }
 }
 

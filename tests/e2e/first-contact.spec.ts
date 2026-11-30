@@ -8,7 +8,7 @@ const [t1] = trunk
 const hero = (page: Page) => page.locator('.ftg-hero').getAttribute('style')
 
 for (const lang of ['en', 'pl'] as const)
-  test(`in ${lang} the first room is a quiet hall and the first encounter names every monster by its evidence`, async ({ page }) => {
+  test(`in ${lang} the first room is the first certain encounter and names every monster by its evidence`, async ({ page }) => {
     await open(page, lang)
     await playButton(page, lang).click()
     await expect(page.locator('.ftg')).toHaveAttribute('data-room', world.start)

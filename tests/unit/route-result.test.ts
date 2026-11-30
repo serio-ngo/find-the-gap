@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { BINDINGS } from '../../src/game/levels/observations.ts'
-import { CERTAIN, ED, ENC, RECEIPT, fakeEnv, gapSlot, resultBody, send, readCodes, visitRow, visits } from './route-env.ts'
+import { EARLIER } from '../../src/game/eval/version.ts'
+import { CERTAIN, ED, ENC, RECEIPT, RS, fakeEnv, gapSlot, resultBody, send, readCodes, visitRow, visits } from './route-env.ts'
 
 const one = visitRow(CERTAIN[0]!, 0)
 const bent = (i: number, x: number) => one.map((c, k) => (k === i ? x : c))
@@ -54,7 +55,7 @@ describe('result', () => {
     expect((await send('/api/game/result', resultBody([a, visitRow(CERTAIN[0]!, 1)]), env)).status).toBe(400)
     expect((await send('/api/game/result', resultBody([a, visitRow(CERTAIN[1]!, 0)]), env)).status).toBe(400)
     expect((await send('/api/game/result', resultBody([...visits(), a]), env)).status).toBe(400)
-    expect((await send('/api/game/result', resultBody([bent(0, 0)]), env)).status).toBe(400)
+    expect((await send('/api/game/result', resultBody([bent(0, RS.findIndex((r) => !r.monsters.length))]), env)).status).toBe(400)
     expect((await send('/api/game/result', resultBody(visits(ENC)), env)).status).toBe(204)
   })
 
@@ -82,12 +83,16 @@ describe('result', () => {
     expect(JSON.parse(results[0]![4] as string)).toEqual(full)
   })
 
-  it('keeps the original edition when a layout-5 client sends results after an update', async () => {
-    const { env, results } = fakeEnv()
-    const layout5 = 'world:d1d22c244834'
-    expect(ED).not.toBe(layout5)
-    expect((await send('/api/game/result', resultBody([one], layout5), env)).status).toBe(204)
-    expect(results.map((r) => r.slice(1))).toEqual([[layout5, 1, 0, JSON.stringify([one])]])
+  it('keeps the original edition and room numbers when a client from the editions with halls sends results after an update', async () => {
+    for (const earlier of EARLIER.editions) {
+      const { env, results } = fakeEnv()
+      const old = bent(0, EARLIER.rooms.indexOf(CERTAIN[0]!.id))
+      expect(ED).not.toBe(earlier)
+      expect(old[0]).not.toBe(one[0])
+      expect((await send('/api/game/result', resultBody([old], earlier), env)).status).toBe(204)
+      expect((await send('/api/game/result', resultBody([bent(0, EARLIER.rooms.indexOf('sh0'))], earlier, 2 ** 33), env)).status).toBe(400)
+      expect(results.map((r) => r.slice(1))).toEqual([[earlier, 1, 0, JSON.stringify([old])]])
+    }
   })
 
   it('counts a play once against the daily cap, so resends of a stored play pass the cap', async () => {

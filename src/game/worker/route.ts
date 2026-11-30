@@ -1,6 +1,6 @@
 import { MAX_MS, URL_AI, canonical, encounters, roomBody, rooms, rowMap, score as engineScore, validate } from '../engine.ts'
 import type { AiPick } from '../engine.ts'
-import { edition, layout5Edition, sha256 } from '../eval/version.ts'
+import { EARLIER, edition, roomOf, sha256 } from '../eval/version.ts'
 import { BINDINGS, place } from '../levels/observations.ts'
 import { rows } from '../levels/rows.ts'
 import { world } from '../levels/world.ts'
@@ -33,6 +33,7 @@ const exact = (x: unknown, ks: string[]): Record<string, unknown> =>
 
 const RS = rooms(world)
 const ENC = encounters(world)
+const IDS = RS.map((r) => r.id)
 const ROWS = rowMap(rows)
 const HIDDEN = world.doors.filter((d) => d.kind === 'hidden').length
 
@@ -106,16 +107,20 @@ const step = async (b: Record<string, unknown>, env: GameEnv, ctx: { waitUntil(p
 
 const checked = async (b: Record<string, unknown>) => {
   if (b.v !== 0 || b.level !== 1) bad()
-  const version = b.edition
-  if (version !== await edition(world, rows) && version !== await layout5Edition(world, rows)) return bad()
+  const version = typeof b.edition === 'string' ? b.edition : bad()
+  const old = EARLIER.editions.includes(version)
+  if (version !== await edition(world, rows) && !old) return bad()
   const given = Array.isArray(b.visits) && b.visits.length <= ENC.length ? b.visits : bad()
   const entered = new Set<number>()
+  const here: number[] = []
   const visits = given.map((r, i) => {
     const a = list(r, 23)
-    const at = int(a[0], RS.length - 1)
-    const n = RS[at]!.monsters.length
+    const raw = int(a[0], (old ? EARLIER.rooms : RS).length - 1)
+    const at = roomOf(version, raw, IDS)
+    const n = RS[at]?.monsters.length ?? 0
     if (!n || a[1] !== i || entered.has(at)) bad()
     entered.add(at)
+    here.push(at)
     const stations = a.slice(7, 19).map((x) => (x === -1 ? -1 : int(x, 4 * BINDINGS.length - 1)))
     stations.forEach((x, k) => {
       const m = Math.floor(x / BINDINGS.length)
@@ -124,9 +129,9 @@ const checked = async (b: Record<string, unknown>) => {
     })
     const dwell = a.slice(19).map((x, k) => (k < n ? int(x, MAX_MS) : x === 0 ? 0 : bad()))
     const pick = a[2] === -1 ? -1 : int(a[2], n - 1)
-    return [at, i, pick, int(a[3], MAX_MS), int(a[4], 99), int(a[5], 1), int(a[6], HIDDEN), ...stations, ...dwell] as number[]
+    return [raw, i, pick, int(a[3], MAX_MS), int(a[4], 99), int(a[5], 1), int(a[6], old ? EARLIER.hidden : HIDDEN), ...stations, ...dwell] as number[]
   })
-  return { version, visits }
+  return { version, visits, here }
 }
 
 const receipt = (x: unknown) => (int(x, Number.MAX_SAFE_INTEGER) >= 2 ** 32 ? (x as number) : bad())
@@ -162,9 +167,10 @@ const board = async (b: Record<string, unknown>, env: GameEnv) => {
   const name = typeof b.name === 'string' && NAME.test(b.name.trim()) ? b.name.trim() : bad()
   receipt(b.receipt)
   if (await fresh(env, b.receipt)) return capped()
-  const picked = c.visits.filter((a) => a[2]! >= 0)
-  if (picked.length < world.key || ENC.some((r) => r.certain && !picked.some((a) => RS[a[0]!] === r))) bad()
-  const score = engineScore(world, ROWS, c.visits.map((a) => ({ room: a[0]!, pick: a[2]!, ms: a[3]! })))
+  const visits = c.visits.map((a, j) => ({ room: c.here[j]!, pick: a[2]!, ms: a[3]! }))
+  const picked = visits.filter((v) => v.pick >= 0)
+  if (picked.length < world.key || ENC.some((r) => r.certain && !picked.some((v) => RS[v.room] === r))) bad()
+  const score = engineScore(world, ROWS, visits)
   await env.DB.prepare('INSERT INTO game_board (day, version, level, mode, name, score) VALUES (?, ?, ?, ?, ?, ?)')
     .bind(new Date().toISOString().slice(0, 10), c.version, b.level, 0, name, score)
     .run()

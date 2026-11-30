@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import curation from '../../scripts/deck/curation.json'
 import { gateReport } from '../../scripts/gates.ts'
 import { buildWorld } from '../../scripts/world.ts'
+import { map } from '../../src/game/cards.ts'
 import { gapOf } from '../../src/game/levels/observations.ts'
 import { rows } from '../../src/game/levels/rows.ts'
 import { world } from '../../src/game/levels/world.ts'
@@ -45,6 +46,22 @@ describe('world', () => {
     }
   })
 
+  it('starts in a room with monsters, has no empty room but the exit gate and at most 4 dead ends', () => {
+    const all = world.wings.flatMap((w) => w.suites.flatMap((s) => s.rooms))
+    expect(all.filter((r) => !r.monsters.length).map((r) => r.id)).toEqual([world.gate])
+    expect(rooms.map((r) => r.id)).toContain(world.start)
+    const ends = rooms.filter((r) => world.doors.filter((d) => d.a === r.id || d.b === r.id).length === 1)
+    expect(ends.length).toBeLessThanOrEqual(4)
+  })
+
+  it('raises a flag on the map over a PR suite once every room in it is stamped', () => {
+    const suite = world.wings.flatMap((w) => w.suites).find((u) => u.prs.length)!
+    const ids = suite.rooms.map((r) => r.id)
+    const drawn = (accused: string[]) => map({ world, room: suite.rooms[0]!, visited: new Set(ids), found: new Set(), accused: new Set(accused), l: {} } as never)
+    expect(drawn(ids.slice(1))).not.toContain(`data-flag="${suite.id}"`)
+    expect(drawn(ids)).toContain(`data-flag="${suite.id}"`)
+  })
+
   it('passes the field, reader, red herring and permutation gates', () => {
     const g = gateReport(world, rows)
     for (const share of Object.values(g.fields)) expect(share).toBeLessThanOrEqual(0.65)
@@ -53,13 +70,12 @@ describe('world', () => {
     expect(g.p).toBeGreaterThanOrEqual(0.05)
   })
 
-  it('dresses every room from its id alone: six room types, vault suites as vaults, one base floor with lone accent cells under 10%', () => {
-    const all = world.wings.flatMap((w) => w.suites.flatMap((s) => s.rooms.map((r) => ({ r, vault: s.id === 'vault' }))))
+  it('dresses every room from its id alone: six room types, one base floor with lone accent cells under 10%', () => {
+    const all = world.wings.flatMap((w) => w.suites.flatMap((s) => s.rooms.map((r) => ({ r }))))
     const floors = all.map(({ r }) => ((lay) => Array.from({ length: lay.h }, (_, y) => Array.from({ length: lay.w }, (_, x) => tile(r, x, y))))(layout(world, r, byId)))
-    for (const { r, vault } of all) {
-      const l = look(world, r)
-      expect(look(world, { ...r, monsters: [], certain: !r.certain })).toEqual(l)
-      if (vault) expect(l.type).toBe('vault')
+    for (const { r } of all) {
+      const l = look(r)
+      expect(look({ ...r, monsters: [], certain: !r.certain })).toEqual(l)
       expect(l.carpet !== undefined).toBe(l.type === 'archive' || l.type === 'hall')
       expect(tile(r, 3, 2)).toEqual(tile({ ...r, monsters: [] }, 3, 2))
       expect(decal(r, 3, 2)).toEqual(decal({ ...r, monsters: [] }, 3, 2))
@@ -68,7 +84,7 @@ describe('world', () => {
       if (v) for (const [dx, dy] of [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]) expect(f[y + dy!]?.[x + dx!] ?? 0).toBe(0)
     }))
     const cells = floors.flat(2)
-    expect(new Set(all.map(({ r }) => look(world, r).type)).size).toBe(6)
+    expect(new Set(all.map(({ r }) => look(r).type)).size).toBe(6)
     expect(new Set(cells)).toEqual(new Set([0, 1, 2, 3]))
     expect(cells.filter((v) => v > 0).length / cells.length).toBeLessThanOrEqual(0.1)
     expect(cells.filter((v) => v > 0).length / cells.length).toBeGreaterThan(0.04)

@@ -68,7 +68,7 @@ test('a monster beside you tells how many of its items are found', async ({ page
 
 test('clicking a walked room on the map travels there, an unwalked one does not', async ({ page }) => {
   const r = await begin(page)
-  await r.go(t1!.id)
+  await r.go(suites[0]!)
   await expect(page.locator('.ftg-map [data-go]')).not.toHaveCount(0)
   await expect(page.locator(`.ftg-map [data-go="${trunk[1]!.id}"]`)).toHaveCount(0)
   await page.locator(`.ftg-map [data-go="${world.start}"]`).click()

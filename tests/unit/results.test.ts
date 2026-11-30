@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { encounters, rooms, rowMap, typicalOf } from '../../src/game/engine.ts'
 import { summarize } from '../../scripts/results.ts'
-import { edition } from '../../src/game/eval/version.ts'
+import { EARLIER, edition } from '../../src/game/eval/version.ts'
 import { BINDINGS, place } from '../../src/game/levels/observations.ts'
 import { rows } from '../../src/game/levels/rows.ts'
 import { world } from '../../src/game/levels/world.ts'
@@ -57,20 +57,22 @@ describe('research summary', () => {
     Object.values(r.lift).flatMap((t) => Object.values(t).flatMap((f) => Object.values(f).map((v) => v.lift)))
   const round3 = (x: number) => Math.round(x * 1000) / 1000
 
-  it('analyzes layout-5 research picks in their own edition', async () => {
+  it('analyzes research picks of the editions with halls in their own edition, by their room ids', async () => {
     const r = research[0]!
     const current = await edition(world, rows)
-    const previous = 'world:d1d22c244834'
-    const waves = JSON.stringify([row(r, 0)])
+    const previous = EARLIER.editions[1]!
+    const old = row(r, 0)
+    old[0] = EARLIER.rooms.indexOf(r.id)
     const out = await summarize([
-      { version: current, level: 1, mode: 0, waves },
-      { version: previous, level: 1, mode: 0, waves },
+      { version: current, level: 1, mode: 0, waves: JSON.stringify([row(r, 0)]) },
+      { version: previous, level: 1, mode: 0, waves: JSON.stringify([old]) },
     ], {})
+    expect(old[0]).not.toBe(RS.indexOf(r))
     expect(out).toMatchObject({
       edition: current,
       games: 1,
       research: { [r.relation!]: { picks: 1 } },
-      previous: { edition: previous, games: 1, research: { [r.relation!]: { picks: 1 } } },
+      previous: [{ edition: previous, games: 1, research: { [r.relation!]: { picks: 1 } } }],
     })
   })
 

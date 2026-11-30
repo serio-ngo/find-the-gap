@@ -65,6 +65,7 @@ export const branch = (s: Scene) => {
 }
 
 const U = 10
+const SPAN = 29
 
 export const map = (s: Scene) => {
   const all = new Map(rooms(s.world).map((r) => [r.id, r]))
@@ -74,14 +75,21 @@ export const map = (s: Scene) => {
   const links = s.world.doors.filter((d) => ok(d) && (seen(d.a) || seen(d.b)))
   const known = new Set([...s.visited, ...links.flatMap((d) => [d.a, d.b])])
   const cells = [...known].map((id) => all.get(id)!)
-  const xs = cells.map((r) => r.cell[0])
-  const ys = cells.map((r) => r.cell[1])
+  const ys = [...all.values()].map((r) => r.cell[1])
   const c = (r: { cell: number[] }) => [r.cell[0]! * U + U / 2, r.cell[1]! * U + U / 2] as const
-  const box = [Math.min(...xs) * U - U, Math.min(...ys) * U - U, (Math.max(...xs) - Math.min(...xs) + 2) * U + U, (Math.max(...ys) - Math.min(...ys) + 2) * U + U]
-  return `<svg viewBox="${box.join(' ')}" role="group" aria-label="${f(s.l.map, s.visited.size)}"><defs>${[...new Set(cells.filter((r) => seen(r.id)).map((r) => look(s.world, r).type))].map((t) => `<image id="ftg-w-${t}" href="${art(`painted-wall-${t}`)}" width="5" height="5" preserveAspectRatio="xMidYMid slice"/>`).join('')}</defs>${links.map((d) => { const [x1, y1] = c(all.get(d.a)!); const [x2, y2] = c(all.get(d.b)!); return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${d.kind === 'hidden' ? '#C9962B' : '#2B2620'}" stroke-width="1.5"/>` }).join('')}${cells.map((r) => {
+  const box = [(s.room.cell[0] - (SPAN >> 1)) * U, Math.min(...ys) * U, SPAN * U, (Math.max(...ys) - Math.min(...ys) + 1) * U]
+  const open = s.accused.size >= s.world.key
+  return `<svg viewBox="${box.join(' ')}" preserveAspectRatio="xMidYMid slice" role="group" aria-label="${f(s.l.map, s.visited.size)}"><defs>${[...new Set(cells.filter((r) => seen(r.id)).map((r) => look(r).type))].map((t) => `<image id="ftg-w-${t}" href="${art(`painted-wall-${t}`)}" width="7" height="7" preserveAspectRatio="xMidYMid slice"/>`).join('')}</defs>${links.map((d) => { const [x1, y1] = c(all.get(d.a)!); const [x2, y2] = c(all.get(d.b)!); return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${d.kind === 'hidden' ? '#C9962B' : '#2B2620'}" stroke-width="${d.kind === 'hidden' ? 1.4 : 1.2}"${d.kind === 'hidden' ? ' stroke-dasharray="2 1.2"' : ''}/>` }).join('')}${cells.map((r) => {
     const [x, y] = c(r)
-    const fill = r.id === s.world.gate ? (s.accused.size >= s.world.key ? '#E8C26A' : '#CDB98F') : seen(r.id) ? (r.relation ? TINT[r.relation] : '#F4EEDD') : 'none'
-    const mark = `<rect x="${x - 4}" y="${y - 4}" width="8" height="8" rx="1.5" fill="${fill}" stroke="#2B2620" stroke-width="1"${seen(r.id) || r.id === s.world.gate ? '' : ' stroke-dasharray="2 2"'}/>${seen(r.id) ? `<use href="#ftg-w-${look(s.world, r).type}" x="${x - 2.5}" y="${y - 2.5}"/><rect x="${x - 2.5}" y="${y - 2.5}" width="5" height="5" fill="none" stroke="#2B2620" stroke-width="0.5"/>` : ''}${s.accused.has(r.id) ? `<circle cx="${x + 4}" cy="${y - 4}" r="2.2" fill="#A8326E"/>` : ''}${r.id === s.room.id ? `<circle cx="${x}" cy="${y}" r="2" fill="#127C80" stroke="#F6EFDD" stroke-width="0.6"/>` : ''}`
-    return seen(r.id) && r.id !== s.room.id ? `<a href="#" data-cell data-go="${r.id}" aria-label="${f(s.l.room, ids.indexOf(r.id) + 1)}">${mark}</a>` : `<g data-cell>${mark}</g>`
+    const mark = r.id === s.world.gate
+      ? `<rect x="${x - 3.2}" y="${y - 3.2}" width="6.4" height="6.4" fill="${open ? '#E8C26A' : '#CDB98F'}" stroke="#2B2620" stroke-width="0.8" transform="rotate(45 ${x} ${y})"/>${open ? '' : `<use href="#rg-i-lock" x="${x - 2.5}" y="${y - 2.6}" width="5" height="5"/>`}`
+      : seen(r.id)
+        ? `<rect x="${x - 4.5}" y="${y - 4.5}" width="9" height="9" rx="1" fill="${r.relation ? TINT[r.relation] : '#F4EEDD'}" stroke="${r.certain ? '#C9962B' : '#2B2620'}" stroke-width="${r.certain ? 1.2 : 0.7}"/><use href="#ftg-w-${look(r).type}" x="${x - 3.5}" y="${y - 3.5}"/>${s.accused.has(r.id) ? `<use href="#rg-i-seal" x="${x + 1}" y="${y - 5.5}" width="4.5" height="4.5"/>` : ''}`
+        : `<rect x="${x - 4}" y="${y - 4}" width="8" height="8" rx="1" fill="#F6EFDD" stroke="#2B2620" stroke-width="0.6" stroke-dasharray="1.5 1.2"/><text x="${x}" y="${y + 1.8}" text-anchor="middle">?</text>`
+    const here = r.id === s.room.id ? `<circle class="ftg-here" cx="${x}" cy="${y}" r="5.6" fill="none" stroke="#127C80" stroke-width="0.9"/><image href="${art('painted-hero')}" x="${x - 2}" y="${y - 4.2}" width="4" height="8.3"/>` : ''
+    return seen(r.id) && r.id !== s.room.id ? `<a href="#" data-cell data-go="${r.id}" aria-label="${f(s.l.room, ids.indexOf(r.id) + 1)}">${mark}</a>` : `<g data-cell>${mark}${here}</g>`
+  }).join('')}${s.world.wings.flatMap((w) => w.suites).filter((u) => u.prs.length && u.rooms.every((r) => s.accused.has(r.id))).map((u) => {
+    const [x, y] = c(u.rooms[0]!)
+    return `<g data-flag="${u.id}"><path d="M${x - 5.5},${y + 4.5}V${y - 8}" stroke="#2B2620" stroke-width="0.8"/><path d="M${x - 5.5},${y - 8}l7,2.5l-7,2.5Z" fill="#A8326E" stroke="#2B2620" stroke-width="0.4"/></g>`
   }).join('')}</svg>`
 }
