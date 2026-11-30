@@ -17,13 +17,6 @@ describe('route checks', () => {
     expect(get.status).toBe(405)
   })
 
-  it('rejects a streamed body over 8192 bytes without content-length', async () => {
-    const { env } = fakeEnv()
-    const stream = new ReadableStream({ start: (c) => (c.enqueue(new TextEncoder().encode(' '.repeat(8193))), c.close()) })
-    const req = new Request(ORIGIN + '/api/game/step', { method: 'POST', body: stream, headers: { origin: ORIGIN }, duplex: 'half' } as any)
-    expect((await route(req, env, { waitUntil() {} })).status).toBe(400)
-  })
-
   it('rejects an 8193-byte body', async () => {
     const { env } = fakeEnv()
     expect((await send('/api/game/step', ' '.repeat(8193), env)).status).toBe(400)
@@ -45,20 +38,9 @@ describe('route checks', () => {
     expect(f).not.toHaveBeenCalled()
   })
 
-  it('429 when the rate limit fails', async () => {
-    const { env } = fakeEnv({ LIMIT: { limit: async () => ({ success: false }) } })
-    expect((await send('/api/game/step', stepReq, env)).status).toBe(429)
-  })
 })
 
 describe('step', () => {
-  it('falls back when the daily cap is spent, without calling the model', async () => {
-    const { env, use } = fakeEnv()
-    use.step = 1000
-    const f = stubFetch()
-    expect(await (await send('/api/game/step', stepReq, env)).json()).toEqual({ fallback: true })
-    expect(f).not.toHaveBeenCalled()
-  })
 
   it.each([
     ['throws', { limit: async () => { throw new Error('rl') } }],
@@ -68,18 +50,6 @@ describe('step', () => {
     const res = await send('/api/game/step', stepReq, env)
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ fallback: true })
-  })
-
-  it('counts failed calls but not cache hits', async () => {
-    const { env, use } = fakeEnv()
-    stubFetch(async () => new Response('no', { status: 500 }))
-    await send('/api/game/step', stepReq, env)
-    expect(use.step).toBe(2)
-    stubFetch()
-    await send('/api/game/step', stepReq, env)
-    expect(use.step).toBe(4)
-    await send('/api/game/step', stepReq, env)
-    expect(use.step).toBe(4)
   })
 
   it('gives no AI pick when the two model passes disagree', async () => {

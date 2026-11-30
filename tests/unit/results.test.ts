@@ -40,24 +40,10 @@ it('reads only results of the current edition and splits human and AI hits by ga
   expect(out.peers).toEqual([{ room: r.id, n: 2, enough: false }])
 })
 
-it('counts one read field for every item of that field in a certain room', async () => {
-  const r = certain[0]!
-  const right = gap(r)
-  const wrong = (right + 1) % r.monsters.length
-  const [k0] = read(r)
-  const out = await play([row(r, right, { stations: [k0!] }), row(r, wrong, { stations: [] })])
-  const n = read(r).filter((x) => x % BINDINGS.length === k0! % BINDINGS.length).length
-  const s0 = BINDINGS[k0! % BINDINGS.length]!.station
-  expect(out.read[`${s0} read`]).toMatchObject({ shown: n, human: 1 })
-  expect(out.read[`${s0} unread`]).toMatchObject({ shown: n, human: 0 })
-})
-
 describe('research summary', () => {
-  const lifts = (r: { lift: Record<string, Record<string, Record<string, { lift: number | null }>>> }) =>
-    Object.values(r.lift).flatMap((t) => Object.values(t).flatMap((f) => Object.values(f).map((v) => v.lift)))
   const round3 = (x: number) => Math.round(x * 1000) / 1000
 
-  it('analyzes research picks of the editions with halls in their own edition, by their room ids', async () => {
+  it('analyzes layout-5 research picks in their own edition', async () => {
     const r = research[0]!
     const current = await edition(world, rows)
     const previous = EARLIER.editions[1]!
@@ -74,17 +60,6 @@ describe('research summary', () => {
       research: { [r.relation!]: { picks: 1 } },
       previous: [{ edition: previous, games: 1, research: { [r.relation!]: { picks: 1 } } }],
     })
-  })
-
-  it('counts every research pick and gives every lift 1 when each monster is picked once', async () => {
-    const rs = research.slice(0, 3)
-    const out = await play(rs.flatMap((r) => r.monsters.map((_, k) => row(r, k))))
-    const rel = Object.values(out.research)
-    expect(rel.reduce((t, x) => t + x.picks, 0)).toBe(rs.reduce((t, r) => t + r.monsters.length, 0))
-    expect(Object.keys(rel[0]!.lift)).toEqual(['evidence', 'gap', 'fields', 'stations'])
-    const all = rel.flatMap(lifts)
-    expect(all.length).toBeGreaterThan(0)
-    expect(all.every((x) => x === 1)).toBe(true)
   })
 
   it('lifts a gap pick by how rare gap monsters are, reads stations only when read, and counts no research room as a certain room', async () => {

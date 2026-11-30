@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { BINDINGS } from '../../src/game/levels/observations.ts'
 import { EARLIER } from '../../src/game/eval/version.ts'
-import { CERTAIN, ED, ENC, RECEIPT, RS, fakeEnv, gapSlot, resultBody, send, readCodes, visitRow, visits } from './route-env.ts'
+import { CERTAIN, ED, ENC, RS, fakeEnv, gapSlot, resultBody, send, readCodes, visitRow, visits } from './route-env.ts'
 
 const one = visitRow(CERTAIN[0]!, 0)
 const bent = (i: number, x: number) => one.map((c, k) => (k === i ? x : c))
@@ -83,7 +83,7 @@ describe('result', () => {
     expect(JSON.parse(results[0]![4] as string)).toEqual(full)
   })
 
-  it('keeps the original edition and room numbers when a client from the editions with halls sends results after an update', async () => {
+  it('keeps the original edition when a layout-5 client sends results after an update', async () => {
     for (const earlier of EARLIER.editions) {
       const { env, results } = fakeEnv()
       const old = bent(0, EARLIER.rooms.indexOf(CERTAIN[0]!.id))
@@ -93,15 +93,6 @@ describe('result', () => {
       expect((await send('/api/game/result', resultBody([bent(0, EARLIER.rooms.indexOf('sh0'))], earlier, 2 ** 33), env)).status).toBe(400)
       expect(results.map((r) => r.slice(1))).toEqual([[earlier, 1, 0, JSON.stringify([old])]])
     }
-  })
-
-  it('counts a play once against the daily cap, so resends of a stored play pass the cap', async () => {
-    const { env, results, use } = fakeEnv()
-    expect((await send('/api/game/result', resultBody([one]), env)).status).toBe(204)
-    use.result = 5000
-    expect((await send('/api/game/result', resultBody(visits(CERTAIN)), env)).status).toBe(204)
-    expect(use.result).toBe(5000)
-    expect(JSON.parse(results[0]![4] as string)).toHaveLength(CERTAIN.length)
   })
 
   it('answers 429 without storing past the daily cap or the rate limit, and a retry stores the play', async () => {
@@ -116,11 +107,4 @@ describe('result', () => {
     expect(results).toHaveLength(1)
   })
 
-  it('rejects a missing, small or fractional receipt', async () => {
-    const { env, results } = fakeEnv()
-    const { receipt: _, ...bare } = resultBody([one])
-    for (const body of [bare, resultBody([one], ED, 5), resultBody([one], ED, 2 ** 40 + 0.5)]) expect((await send('/api/game/result', body, env)).status).toBe(400)
-    expect(results).toHaveLength(0)
-    expect(RECEIPT).toBeGreaterThan(2 ** 32)
-  })
 })

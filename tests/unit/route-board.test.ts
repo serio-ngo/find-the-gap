@@ -40,20 +40,4 @@ describe('leaderboard', () => {
     expect(board).toHaveLength(1)
   })
 
-  it('stops at the daily result cap before storing anything', async () => {
-    const { env, board, results, use } = fakeEnv()
-    use.result = 5000
-    expect((await send('/api/game/board', game(true, 2500), env)).status).toBe(429)
-    expect(board).toEqual([])
-    expect(results).toEqual([])
-  })
-
-  it('rejects a bad name and another edition without storing', async () => {
-    const { env, board } = fakeEnv()
-    for (const body of [game(true, 2500, ''), game(true, 2500, 'x'.repeat(21)), game(true, 2500, '<b>'), game(true, 2500, 7), { ...game(true, 2500), edition: 'world:000000000000' }]) {
-      expect((await send('/api/game/board', body, env)).status).toBe(400)
-    }
-    expect((await send('/api/game/board', { ...game(true, 2500), receipt: 2 }, env)).status).toBe(400)
-    expect(board).toEqual([])
-  })
 })

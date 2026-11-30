@@ -18,20 +18,17 @@ export type Scene = {
 
 export const T = 64
 export const P = 56
-const ROWS = 5
-const HALL = 7
 const px = (v: number) => P + T * v + T / 2
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 const WIDE = 14
 const mix = (s: string) => { let n = hash(s); n = Math.imul(n ^ (n >>> 16), 0x45d9f3b); n = Math.imul(n ^ (n >>> 16), 0x45d9f3b); return (n ^ (n >>> 16)) >>> 0 }
 const MARKS = ['dirt', 'pebbles', 'stain'].flatMap((k) => [...'abcd'].map((v) => `painted-mark-${k}-${v}`))
 const TYPES = ['archive', 'vault', 'hall', 'greenhouse', 'cavern', 'workshop']
-const CARPET: Record<string, string> = { archive: 'painted-carpet-a', hall: 'painted-carpet-b' }
-export const ART = [...TYPES.flatMap((t) => [`wall-${t}`, `door-${t}`, ...[...'ab'].map((v) => `floor-${t}-${v}`)]), ...MARKS, ...TYPES.flatMap((t) => [`painted-wall-${t}`, `painted-door-${t}`]), ...Object.values(CARPET), 'painted-door-library', 'painted-door-hidden', 'painted-hero']
+export const ART = [...TYPES.flatMap((t) => [`wall-${t}`, `door-${t}`, ...[...'ab'].map((v) => `floor-${t}-${v}`)]), ...MARKS, ...TYPES.flatMap((t) => [`painted-wall-${t}`, `painted-door-${t}`]), 'painted-carpet-a', 'painted-door-library', 'painted-door-hidden', 'painted-hero']
 
 export const look = (room: Room) => {
   const type = TYPES[mix(`${room.id}/type`) % TYPES.length]!
-  return { type, carpet: CARPET[type] }
+  return { type }
 }
 
 const seed = (room: Room, x: number, y: number) => mix(`${room.id}/${x},${y}`)
@@ -63,8 +60,8 @@ const joined = (w: number, h: number, objs: Set<string>) => {
 export const layout = (world: World, room: Room, rows: Map<string, Slim>): Lay => {
   const all = new Map(rooms(world).map((r) => [r.id, r]))
   const trunk = world.wings.find((x) => x.trunk.includes(room.id))?.trunk ?? []
-  const w = room.monsters.length ? WIDE : HALL
-  const h = room.monsters.length ? 4 : ROWS
+  const w = WIDE
+  const h = 4
   const objs = new Set<string>()
   const cells = Array.from({ length: h * (w - 2) }, (_, i) => ({ x: (i % (w - 2)) + 1, y: Math.floor(i / (w - 2)) }))
   const put = (rank: (c: Spot) => number) => {
@@ -164,9 +161,8 @@ const floor = (s: Scene) => {
   const pc = (x: number, y: number, w: number, h: number) => [x / W, y / H, w / W, h / H].map((v) => `${100 * v}%`).join(' ')
   const hot = (key: string, label: string, x: number, y: number, w: number, h: number) => `<button class="ftg-hot" data-walk="${key}" data-pc="${pc(x, y, w, h)}" aria-label="${label}"></button>`
   const rect = (fill: string, x = 0, y = 0, w = W, h = H) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`
-  const { type, carpet } = look(room)
+  const { type } = look(room)
   const cells = Array.from({ length: lay.w * lay.h }, (_, i) => `<use href="#ftg-f${tile(room, i % lay.w, Math.floor(i / lay.w))}" x="${P + T * (i % lay.w)}" y="${P + T * Math.floor(i / lay.w)}"/>`)
-  const rug = carpet && !lay.monsters.length ? `<rect class="ftg-rug" x="${P + T}" y="${P + T}" width="${fw - 2 * T}" height="${fh - 2 * T}" fill="#F6EFDD" stroke="#2B2620" stroke-width="2.5"/><image href="${art(carpet)}" x="${P + T + 8}" y="${P + T + 8}" width="${fw - 2 * T - 16}" height="${fh - 2 * T - 16}" preserveAspectRatio="xMidYMid slice"/>` : ''
   const lines = `<path d="${Array.from({ length: lay.w + 1 }, (_, i) => `M${P + T * i},${P}V${P + fh}`).join('')}${Array.from({ length: lay.h + 1 }, (_, j) => `M${P},${P + T * j}H${P + fw}`).join('')}" stroke="#2B2620" stroke-width="1" opacity="0.16"/>`
   const doors = lay.doors.map((d, i) => {
     const cx = d.dx ? (d.dx > 0 ? P + fw : P) : px(d.x)
@@ -180,7 +176,7 @@ const floor = (s: Scene) => {
     const cy = px(m.y)
     return `<g class="ftg-mon" data-mon="${i}"><ellipse class="ftg-ring" cx="${cx}" cy="${cy}" rx="36" ry="34"/><ellipse cx="${cx}" cy="${cy + 6}" rx="34" ry="26" fill="#EFE5CF" stroke="#2B2620" stroke-width="1.3" stroke-dasharray="4 5"/>${monster(s.monsters[i]!).replace('<svg ', `<svg x="${cx - 32}" y="${cy - 34}" width="64" height="57" `)}<use class="ftg-seal" href="#rg-i-seal" x="${cx + 12}" y="${cy + 8}" width="22" height="22"/></g>`
   })
-  return `<div class="ftg-slide"><svg class="ftg-floor" viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs><filter id="ftg-gray"><feColorMatrix type="saturate" values="0"/></filter>${[...'abbb'].map((v, i) => `<image id="ftg-f${i}" href="${art(`floor-${type}-${v}`)}" width="${T}" height="${T}"/>`).join('')}</defs><pattern id="ftg-wall" width="80" height="80" patternUnits="userSpaceOnUse"><image href="${art(`wall-${type}`)}" width="80" height="80"/></pattern>${rect('#E3D6B6')}${rect('url(#ftg-wall)')}${cells.join('')}${lines}${rug}<rect x="${P}" y="${P}" width="${fw}" height="${fh}" fill="none" stroke="#2B2620" stroke-width="2.5"/>${doors.map((d) => d.svg).join('')}${spots.join('')}${stations.join('')}${mons.join('')}<image class="ftg-hero" href="${art('painted-hero')}" width="28" height="58"/></svg>${s.monsters.map((m, i) => hot(`m${i}`, f(l.monster, i + 1, describe(m, l)), px(lay.monsters[i]!.x) - 34, px(lay.monsters[i]!.y) - 34, 68, 68)).join('')}${lay.spots.map((p, i) => hot(`h${i}`, l.hint!, px(p.x) - 30, px(p.y) - 30, 60, 60)).join('')}${doors.map((d) => hot(`d${d.i}`, l.door!, d.cx - 24, d.cy - 24, 48, 48)).join('')}</div>`
+  return `<div class="ftg-slide"><svg class="ftg-floor" viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs><filter id="ftg-gray"><feColorMatrix type="saturate" values="0"/></filter>${[...'abbb'].map((v, i) => `<image id="ftg-f${i}" href="${art(`floor-${type}-${v}`)}" width="${T}" height="${T}"/>`).join('')}</defs><pattern id="ftg-wall" width="80" height="80" patternUnits="userSpaceOnUse"><image href="${art(`wall-${type}`)}" width="80" height="80"/></pattern>${rect('#E3D6B6')}${rect('url(#ftg-wall)')}${cells.join('')}${lines}<rect x="${P}" y="${P}" width="${fw}" height="${fh}" fill="none" stroke="#2B2620" stroke-width="2.5"/>${doors.map((d) => d.svg).join('')}${spots.join('')}${stations.join('')}${mons.join('')}<image class="ftg-hero" href="${art('painted-hero')}" width="28" height="58"/></svg>${s.monsters.map((m, i) => hot(`m${i}`, f(l.monster, i + 1, describe(m, l)), px(lay.monsters[i]!.x) - 34, px(lay.monsters[i]!.y) - 34, 68, 68)).join('')}${lay.spots.map((p, i) => hot(`h${i}`, l.hint!, px(p.x) - 30, px(p.y) - 30, 60, 60)).join('')}${doors.map((d) => hot(`d${d.i}`, l.door!, d.cx - 24, d.cy - 24, 48, 48)).join('')}</div>`
 }
 
 export const paint = (root: HTMLElement, s: Scene) => {

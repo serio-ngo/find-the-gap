@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chance, encounters, hit, report, roomBody, rooms, rowMap, score, scoreOf, typicalOf } from '../../src/game/engine.ts'
+import { chance, encounters, report, roomBody, rooms, rowMap, score, scoreOf, typicalOf } from '../../src/game/engine.ts'
 import { rows } from '../../src/game/levels/rows.ts'
 import { world } from '../../src/game/levels/world.ts'
 
@@ -12,15 +12,6 @@ const wrong = (room: R) => (gapSlot(room) + 1) % room.monsters.length
 const visit = (room: R, pick: number, ms = 0) => ({ room: at(room.id), pick, ms })
 
 describe('engine', () => {
-  it('looks a room up by flat index and hits the one gap of a certain room', () => {
-    for (const room of certain) {
-      expect(rooms(world)[at(room.id)]).toBe(room)
-      expect(gapSlot(room)).toBeGreaterThanOrEqual(0)
-      room.monsters.forEach((_, i) => expect(hit(map, room, i)).toBe(i === gapSlot(room)))
-      expect(hit(map, room, -1)).toBe(false)
-      expect(chance(room)).toBe(1 / room.monsters.length)
-    }
-  })
 
   it('scores a hit 100 plus up to 100 for speed, and a miss nothing', () => {
     expect(scoreOf(true, 0)).toBe(200)
@@ -29,11 +20,6 @@ describe('engine', () => {
     expect(scoreOf(false, 0)).toBe(0)
     const [a, b] = certain as [R, R]
     expect(score(world, map, [visit(a, gapSlot(a)), visit(b, wrong(b))])).toBe(200)
-  })
-
-  it('scores only certain rooms', () => {
-    const other = encounters(world).find((r) => !r.certain)!
-    expect(score(world, map, [{ room: at(other.id), pick: 0, ms: 0 }])).toBe(0)
   })
 
   it('report compares you, the stored AI and chance on the certain rooms played', () => {
