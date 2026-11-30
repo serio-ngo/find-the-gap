@@ -1,6 +1,6 @@
 import { MAX_MS, URL_AI, canonical, encounters, roomBody, rooms, rowMap, score as engineScore, validate } from '../engine.ts'
 import type { AiPick } from '../engine.ts'
-import { edition, sha256 } from '../eval/version.ts'
+import { edition, layout5Edition, sha256 } from '../eval/version.ts'
 import { BINDINGS, place } from '../levels/observations.ts'
 import { rows } from '../levels/rows.ts'
 import { world } from '../levels/world.ts'
@@ -106,8 +106,8 @@ const step = async (b: Record<string, unknown>, env: GameEnv, ctx: { waitUntil(p
 
 const checked = async (b: Record<string, unknown>) => {
   if (b.v !== 0 || b.level !== 1) bad()
-  const version = await edition(world, rows)
-  if (b.edition !== version) bad()
+  const version = b.edition
+  if (version !== await edition(world, rows) && version !== await layout5Edition(world, rows)) return bad()
   const given = Array.isArray(b.visits) && b.visits.length <= ENC.length ? b.visits : bad()
   const entered = new Set<number>()
   const visits = given.map((r, i) => {

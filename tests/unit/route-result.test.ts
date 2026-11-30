@@ -82,6 +82,14 @@ describe('result', () => {
     expect(JSON.parse(results[0]![4] as string)).toEqual(full)
   })
 
+  it('keeps the original edition when a layout-5 client sends results after an update', async () => {
+    const { env, results } = fakeEnv()
+    const layout5 = 'world:d1d22c244834'
+    expect(ED).not.toBe(layout5)
+    expect((await send('/api/game/result', resultBody([one], layout5), env)).status).toBe(204)
+    expect(results.map((r) => r.slice(1))).toEqual([[layout5, 1, 0, JSON.stringify([one])]])
+  })
+
   it('counts a play once against the daily cap, so resends of a stored play pass the cap', async () => {
     const { env, results, use } = fakeEnv()
     expect((await send('/api/game/result', resultBody([one]), env)).status).toBe(204)

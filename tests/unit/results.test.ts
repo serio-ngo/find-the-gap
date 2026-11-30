@@ -57,6 +57,23 @@ describe('research summary', () => {
     Object.values(r.lift).flatMap((t) => Object.values(t).flatMap((f) => Object.values(f).map((v) => v.lift)))
   const round3 = (x: number) => Math.round(x * 1000) / 1000
 
+  it('analyzes layout-5 research picks in their own edition', async () => {
+    const r = research[0]!
+    const current = await edition(world, rows)
+    const previous = 'world:d1d22c244834'
+    const waves = JSON.stringify([row(r, 0)])
+    const out = await summarize([
+      { version: current, level: 1, mode: 0, waves },
+      { version: previous, level: 1, mode: 0, waves },
+    ], {})
+    expect(out).toMatchObject({
+      edition: current,
+      games: 1,
+      research: { [r.relation!]: { picks: 1 } },
+      previous: { edition: previous, games: 1, research: { [r.relation!]: { picks: 1 } } },
+    })
+  })
+
   it('counts every research pick and gives every lift 1 when each monster is picked once', async () => {
     const rs = research.slice(0, 3)
     const out = await play(rs.flatMap((r) => r.monsters.map((_, k) => row(r, k))))

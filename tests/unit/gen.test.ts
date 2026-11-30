@@ -22,6 +22,34 @@ describe('the monster carries the evidence', () => {
     expect([2, 3, 4, 5, 6].map((c) => count(odd('a4757c3', '994920d', c), '<ellipse') - 2)).toEqual([1, 1, 2, 3, 3])
   })
 
+  it('draws both revision druses in front of the shell', () => {
+    const svg = odd('1ad5c1c', '1ad5c1c')
+    const layers = svg.match(/\bdata-(?:shell|material|revision|eyes)\b/g)
+    expect(layers).toEqual(['data-shell', 'data-material', 'data-revision', 'data-revision', 'data-eyes'])
+  })
+
+  it('layers the shell, material and crystals, preserving the local crystal for an equal SHA', () => {
+    const svg = odd('a4757c3', 'a4757c3')
+    expect(svg).toMatch(/<g\b[^>]*\bdata-shell\b/)
+    expect(svg).toMatch(/<g\b[^>]*\bdata-material\b/)
+    const crystal = (art: string, role: string) => {
+      const markup = art.match(new RegExp(`<g\\b[^>]*\\bdata-revision="${role}"[^>]*>(.*)`))?.[1] ?? ''
+      let depth = 1
+      for (const tag of markup.matchAll(/<g\b[^>]*>|<\/g>/g)) {
+        depth += tag[0] === '</g>' ? -1 : 1
+        if (depth === 0) return markup.slice(0, tag.index)
+      }
+      return ''
+    }
+    const reported = crystal(svg, 'reported')
+    expect(reported).toMatch(/\b(?:points|d)="/)
+    expect(reported).toMatch(/\bfill="/)
+    expect(crystal(svg, 'tested')).toBe(reported)
+    const changed = odd('a4757c3', '994920d', 5)
+    expect(crystal(changed, 'reported')).toBe(reported)
+    expect(crystal(changed, 'tested')).not.toBe(reported)
+  })
+
   it('draws one segment per item: equal names give equal glyphs, a status a rivet', () => {
     const [a, b, c] = segments(['same name', 'same name', 'other name'])
     expect(a).toBe(b)

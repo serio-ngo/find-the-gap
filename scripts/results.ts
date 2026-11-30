@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { hit, rooms, rowMap, typicalOf } from '../src/game/engine.ts'
 import { wilson } from '../src/game/stats.ts'
-import { edition } from '../src/game/eval/version.ts'
+import { edition, layout5Edition } from '../src/game/eval/version.ts'
 import ai from '../src/game/eval/ai-run.json'
 import { BINDINGS, clueOf, place } from '../src/game/levels/observations.ts'
 import { rows } from '../src/game/levels/rows.ts'
@@ -47,9 +47,9 @@ const tally = (t: Tally, values: object, rocks: number, picked: boolean) => {
 }
 const lift = (t: Tally) => Object.fromEntries(Object.entries(t).map(([f, vs]) => [f, Object.fromEntries(Object.entries(vs).map(([v, s]) => [v, { picks: s.picks, expected: round3(s.expected), lift: ratio(s.picks, s.expected) }]))]))
 
-export const summarize = async (stored: { version: string; level: number; mode: number; waves: string }[], picks: Record<string, number | null> = ai.picks) => {
-  const current = await edition(world, rows)
-  const mine = stored.filter((r) => r.version === current)
+type StoredResult = { version: string; level: number; mode: number; waves: string }
+
+const summarizeEdition = (edition: string, results: StoredResult[], picks: Record<string, number | null>) => {
   const byPattern = new Map<string, Stat>()
   const byGap = new Map<string, Stat>()
   const byStation = new Map<string, Stat>()
@@ -57,7 +57,7 @@ export const summarize = async (stored: { version: string; level: number; mode: 
   const certain = new Map<string, Stat>()
   const research: Record<string, { picks: number; aim: { visits: number; dwell: number; expected: number }; evidence: Tally; gap: Tally; clues: Tally; read: Tally }> = {}
   const aim: Record<'hit' | 'miss', number[][]> = { hit: [], miss: [] }
-  for (const row of mine) {
+  for (const row of results) {
     for (const [at, , pick, ms, switches, first, , ...rest] of JSON.parse(row.waves) as number[][]) {
       const room = RS[at!]
       if (!room || pick! < 0) continue
@@ -101,9 +101,8 @@ export const summarize = async (stored: { version: string; level: number; mode: 
     }
   }
   return {
-    edition: current,
-    games: mine.length,
-    otherEditions: stored.length - mine.length,
+    edition,
+    games: results.length,
     certain: [...certain.values()].map(rate)[0] ?? null,
     research: Object.fromEntries(Object.entries(research).map(([k, r]) => [k, {
       picks: r.picks,
@@ -121,7 +120,19 @@ export const summarize = async (stored: { version: string; level: number; mode: 
   }
 }
 
+export const summarize = async (stored: StoredResult[], picks: Record<string, number | null> = ai.picks) => {
+  const current = await edition(world, rows)
+  const previous = await layout5Edition(world, rows)
+  const currentResults = stored.filter((r) => r.version === current)
+  const previousResults = stored.filter((r) => r.version === previous)
+  return {
+    ...summarizeEdition(current, currentResults, picks),
+    otherEditions: stored.length - currentResults.length,
+    ...(previousResults.length ? { previous: summarizeEdition(previous, previousResults, picks) } : {}),
+  }
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const out = JSON.parse(readFileSync(0, 'utf8')) as { results: { version: string; level: number; mode: number; waves: string }[] }[]
+  const out = JSON.parse(readFileSync(0, 'utf8')) as { results: StoredResult[] }[]
   console.log(JSON.stringify(await summarize(out.flatMap((o) => o.results)), null, 2))
 }

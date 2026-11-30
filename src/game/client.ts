@@ -11,6 +11,7 @@ import { load, save } from './stats.ts'
 import { showResult } from './debrief.ts'
 import { art, ICONS, itemOf, keep } from './items.ts'
 import type { Item } from './items.ts'
+import { MONSTER_MATERIALS, monsterDefs } from './gen.ts'
 import { esc } from './chart.ts'
 import { f } from './cards.ts'
 import { ART, entry, layout, paint, passable, path, reach, step } from './view.ts'
@@ -40,9 +41,15 @@ const calmBtn = $('.ftg-calm')
 const studyBtn = $('.ftg-study')
 const boardEl = $<HTMLFormElement>('.ftg-board')
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
-const dress = () => root.querySelectorAll<HTMLElement>('[data-art]').forEach((e) => (e.style.backgroundImage = `url(${art(e.dataset.art!)})`))
+const surfaces = ['ui-paper', 'ui-backdrop', 'ui-rim', 'ui-brass', 'ui-map']
+const materials = root.querySelector('#ftg-monster-art')!
+const dress = () => {
+  root.querySelectorAll<HTMLElement>('[data-art]').forEach((e) => (e.style.backgroundImage = `url(${art(e.dataset.art!)})`))
+  surfaces.forEach((name) => root.style.setProperty(`--${name}`, `url(${art(name)})`))
+  materials.innerHTML = monsterDefs(art)
+}
 dress()
-Promise.all([...ART, ...Object.values(ICONS)].map((n) => keep(n).catch(() => {}))).then(dress)
+Promise.all([...ART, ...Object.values(ICONS), ...surfaces, ...MONSTER_MATERIALS, 'git-hero-portrait'].map((n) => keep(n).catch(() => {}))).then(dress)
 
 let room = byId.get(world.start)!
 let lay = layout(world, room, rows)
