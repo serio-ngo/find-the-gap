@@ -1,0 +1,30 @@
+{
+  "license": "CC0-1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "files": [
+    {
+      "file": "whispers-in-the-fog.ogg",
+      "role": "ambient loop",
+      "title": "Whispers in the Fog",
+      "author": "Ruhinre",
+      "source": "https://opengameart.org/content/whispers-in-the-fog",
+      "download": "https://opengameart.org/sites/default/files/whispers_in_the_fog.ogg"
+    },
+    {
+      "file": "clue-tick.wav",
+      "role": "new clue reveal",
+      "title": "click_001.wav",
+      "author": "Kenney",
+      "source": "https://kenney.nl/assets/interface-sounds",
+      "download": "https://raw.githubusercontent.com/Calinou/kenney-interface-sounds/4596a49eaf5a533948d49a47467f606bcdea70ff/addons/kenney_interface_sounds/click_001.wav"
+    },
+    {
+      "file": "key-chime.wav",
+      "role": "key fragment pickup",
+      "title": "confirmation_001.wav",
+      "author": "Kenney",
+      "source": "https://kenney.nl/assets/interface-sounds",
+      "download": "https://raw.githubusercontent.com/Calinou/kenney-interface-sounds/4596a49eaf5a533948d49a47467f606bcdea70ff/addons/kenney_interface_sounds/confirmation_001.wav"
+    }
+  ]
+}
