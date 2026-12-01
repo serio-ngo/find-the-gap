@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test'
-import { step } from '../../src/game/view.ts'
+import { expect, test, type Page } from '@playwright/test'
+import { path, step } from '../../src/game/view.ts'
 import { Run, open, playButton, strings } from './helpers.ts'
 
 for (const lang of ['pl', 'en'] as const) {
@@ -33,8 +33,8 @@ for (const lang of ['pl', 'en'] as const) {
   })
 }
 
-test('#36 AC4: creatures wait at the door and leave a pickable trail', async ({ page }, info) => {
-  await page.addInitScript(() => {
+const fixedRoll = (page: Page) =>
+  page.addInitScript(() => {
     localStorage.setItem('ftg:study', '1')
     const fill = crypto.getRandomValues.bind(crypto)
     crypto.getRandomValues = (a) => {
@@ -45,6 +45,9 @@ test('#36 AC4: creatures wait at the door and leave a pickable trail', async ({ 
       return fill(a)
     }
   })
+
+test('#36 AC4: creatures wait at the door and leave a pickable trail', async ({ page }, info) => {
+  await fixedRoll(page)
   await page.route('**/api/game/result', (route) => route.fulfill({ status: 204 }))
   await open(page)
   await playButton(page).click()
@@ -84,4 +87,24 @@ test('#36 AC4: creatures wait at the door and leave a pickable trail', async ({ 
   await page.evaluate(() => dispatchEvent(new Event('pagehide')))
   const visit = (await sent).postDataJSON().visits[0]
   expect([visit[2], visit[23]]).toEqual([departures[0], (1 << departures[0]!) | (1 << departures[1]!)])
+})
+
+test('a tap and arrow keys advance creature turns over the same walking route', async ({ page }) => {
+  await fixedRoll(page)
+  const enter = async () => {
+    await open(page)
+    await playButton(page).click()
+    const r = new Run(page)
+    await r.station(0)
+    return r
+  }
+  const a = await enter()
+  const route = path(a.lay, a.at, (p) => p.x === a.lay.items[1]!.x && p.y === a.lay.items[1]!.y)!
+  expect(route.length).toBeGreaterThan(2)
+  await a.station(1)
+  const b = await enter()
+  await b.walk((p) => p.x === b.lay.items[1]!.x && p.y === b.lay.items[1]!.y)
+  expect(b.at).toEqual(a.at)
+  expect(b.lay.monsters).toEqual(a.lay.monsters)
+  expect([...b.lay.departed]).toEqual([...a.lay.departed])
 })

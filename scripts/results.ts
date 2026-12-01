@@ -61,13 +61,16 @@ const summarizeEdition = (edition: string, results: StoredResult[], picks: Recor
   const certain = new Map<string, Stat>()
   const research: Record<string, { picks: number; aim: { visits: number; dwell: number; expected: number }; evidence: Tally; gap: Tally; clues: Tally; read: Tally; exposure: Tally }> = {}
   const aim: Record<'hit' | 'miss', number[][]> = { hit: [], miss: [] }
+  let visitsWithDepartures = 0
   for (const row of results) {
     for (const [at, , pick, ms, switches, first, , ...rest] of JSON.parse(row.waves) as number[][]) {
       const room = RS[roomOf(edition, at!, IDS)]
       if (!room || pick! < 0) continue
       const stations = rest.slice(0, 12).filter((x) => x >= 0)
       const dwell = rest.slice(12, 16)
-      const exposure = (i: number) => rest[16]! & (1 << i) ? 'trail' : 'board'
+      const departed = legacy ? 0 : rest[16]!
+      const exposure = (i: number) => (departed & (1 << i)) ? 'trail' : 'board'
+      visitsWithDepartures += Number(!!departed)
       const recs = room.monsters.map((id) => ROWS.get(id)!)
       const hints = hintsOf(room)
       const read = (f: Binding['field']) => legacy
@@ -86,7 +89,7 @@ const summarizeEdition = (edition: string, results: StoredResult[], picks: Recor
         if (legacy) recs.forEach((rec) => place(rec).items.forEach((f) => add(byStation, `${station(f)} ${read(f) ? 'read' : 'unread'}`, ok, aiHit)))
         else hints.forEach((h) => add(byStation, `${h.field === 'legend' ? 'legend' : h.station} ${stations.includes(h.code) ? 'read' : 'unread'}`, ok, aiHit))
         if (!legacy) add(byVisibility, exposure(pick!), ok, aiHit)
-        aim[ok ? 'hit' : 'miss'].push([ms!, dwell[right]!, mean(dwell.slice(0, n).filter((_, k) => k !== right)), switches!])
+        if (!departed) aim[ok ? 'hit' : 'miss'].push([ms!, dwell[right]!, mean(dwell.slice(0, n).filter((_, k) => k !== right)), switches!])
       } else {
         const res = (research[room.relation!] ??= { picks: 0, aim: { visits: 0, dwell: 0, expected: 0 }, evidence: {}, gap: {}, clues: {}, read: {}, exposure: {} })
         res.picks++
@@ -101,7 +104,7 @@ const summarizeEdition = (edition: string, results: StoredResult[], picks: Recor
           if (!legacy) tally(res.exposure, { creature: exposure(k) }, n, k === pick)
         })
         const gaps = recs.flatMap((r, k) => (r.gap ? [k] : []))
-        if (gaps.length) {
+        if (gaps.length && !departed) {
           res.aim.visits++
           res.aim.dwell += gaps.reduce((t, g) => t + dwell[g]!, 0)
           res.aim.expected += (dwell.reduce((t, x) => t + x, 0) * gaps.length) / n
@@ -125,7 +128,7 @@ const summarizeEdition = (edition: string, results: StoredResult[], picks: Recor
     }])),
     aim: Object.fromEntries(Object.entries(aim).map(([k, xs]) => [k, { n: xs.length, ms: median(xs.map((x) => x[0]!)), gap: median(xs.map((x) => x[1]!)), others: median(xs.map((x) => x[2]!)), switches: median(xs.map((x) => x[3]!)) }])),
     read: Object.fromEntries([...byStation].map(([k, s]) => [k, rate(s)])),
-    ...legacy ? {} : { exposure: Object.fromEntries([...byVisibility].map(([k, s]) => [k, rate(s)])) },
+    ...legacy ? {} : { exposure: Object.fromEntries([...byVisibility].map(([k, s]) => [k, rate(s)])), visitsWithDepartures },
     patterns: Object.fromEntries([...byPattern].map(([k, s]) => [k, rate(s)])),
     hardest: [...byGap].map(([id, s]) => ({ id, typical: typical(ROWS.get(id)!), ...rate(s) })).sort((a, b) => a.human - b.human).slice(0, 10),
     peers: [...peers].map(([k, c]) => {

@@ -95,6 +95,7 @@ export class Run {
   }
 
   async sync() {
+    await expect(this.page.locator('.ftg')).not.toHaveAttribute('data-walking', '')
     await expect(this.page.locator('.ftg-hero')).toHaveCount(1)
     const state = await this.page.locator('.ftg').evaluate((root: HTMLElement) => {
       const readSpot = (e: SVGElement) => ({ x: Number(e.dataset.x), y: Number(e.dataset.y) })

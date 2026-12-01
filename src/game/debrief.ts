@@ -2,7 +2,7 @@ import { f } from './cards.ts'
 import { chart } from './chart.ts'
 import { chance, hit, report, rooms } from './engine.ts'
 import type { AiRun, Tally, Visit } from './engine.ts'
-import { monster } from './gen.ts'
+import { monster, skinOf } from './gen.ts'
 import { itemOf } from './items.ts'
 import type { Row, World } from './levels/observations.ts'
 
@@ -25,7 +25,7 @@ export const loot = (w: World, rows: Map<string, Row>, visits: Visit[], ai: AiRu
     const row = typeof k === 'number' ? rows.get(room.monsters[k]!) : undefined
     if (!row) return `<span class="ftg-${who}"></span>`
     const won = hit(rows, room, k!)
-    return `<span class="ftg-${who}${won ? ' ftg-won' : ''}" role="img" aria-label="${f(l.room, i + 1)}. ${who === 'me' ? l.you : v.ai}: ${f(l.pick, k! + 1)}, ${l[itemOf(row)]}${won ? `, ${l.won}` : ''}">${monster(row)}</span>`
+    return `<span class="ftg-${who}${won ? ' ftg-won' : ''}" role="img" aria-label="${f(l.room, i + 1)}. ${who === 'me' ? l.you : v.ai}: ${f(l.pick, k! + 1)}, ${l[itemOf(row)]}${won ? `, ${l.won}` : ''}">${monster(row, skinOf(room.id, k!))}</span>`
   }
   return `<li>${cell('me', pick)}${cell('ai', ai[room.id])}</li>`
 }).join('')

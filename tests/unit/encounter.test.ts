@@ -1,10 +1,13 @@
 import { expect, it } from 'vitest'
 import { failed, gateReport } from '../../scripts/gates.ts'
+import { loot } from '../../src/game/debrief.ts'
+import { rooms as allRooms } from '../../src/game/engine.ts'
 import { advance, encounter } from '../../src/game/encounter.ts'
 import { monster, skinOf } from '../../src/game/gen.ts'
 import { hintsOf, hintBudget, revealHint } from '../../src/game/levels/observations.ts'
 import { rows } from '../../src/game/levels/rows.ts'
 import { world } from '../../src/game/levels/world.ts'
+import strings from '../../src/game/strings.json'
 import { entry, layout, path } from '../../src/game/view.ts'
 
 const rooms = world.wings.flatMap((w) => w.suites.flatMap((s) => s.rooms)).filter((r) => r.monsters.length)
@@ -13,7 +16,8 @@ const byId = new Map(rows.map((r) => [r.id, r]))
 it('#36 AC1: room clues lift the bounded reader and keep the leak gates', () => {
   const report = gateReport(world, rows)
   expect(report.readerAtBudget).toBeCloseTo(7 / 12)
-  expect(report.readerAtBudget).toBeLessThanOrEqual(0.65)
+  expect(report.readerBestPlayable).toBeCloseTo(31 / 48)
+  expect(report.readerBestPlayable).toBeLessThanOrEqual(0.65)
   expect(failed(report)).toEqual([])
   for (const room of rooms) {
     const board = layout(world, room, byId)
@@ -69,4 +73,8 @@ it('#36 AC5: original creature presets preserve evidence', () => {
     expect(a!.match(/<g data-(?:revision|eye|values).*$/)?.[0]).toBe(b!.match(/<g data-(?:revision|eye|values).*$/)?.[0])
     expect(a).toContain('viewBox="-46 -48 92 82"')
   }
+  const first = rooms[0]!
+  const debrief = loot(world, byId, [{ room: allRooms(world).indexOf(first), pick: 0, ms: 0 }], { [first.id]: 1 }, { v: strings.visible.en, l: strings.labels.en })
+  expect(debrief).toContain(monster(byId.get(first.monsters[0]!)!, skinOf(first.id, 0)))
+  expect(debrief).toContain(monster(byId.get(first.monsters[1]!)!, skinOf(first.id, 1)))
 })

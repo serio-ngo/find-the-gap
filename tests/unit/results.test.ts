@@ -71,6 +71,8 @@ describe('research summary', () => {
     expect(res.lift.gap.gap!['true']!.lift).toBe(round3(r.monsters.length / r.monsters.filter((id) => ROWS.get(id)!.gap).length))
     expect(Object.keys(res.lift.stations)).toEqual([BINDINGS[k % BINDINGS.length]!.station])
     expect(res.lift.exposure?.creature?.trail?.picks).toBe(1)
+    expect(res.aim.visits).toBe(0)
+    expect(out.visitsWithDepartures).toBe(1)
     expect(JSON.stringify(out.research)).not.toContain('"human"')
     expect([out.certain, out.patterns, out.hardest]).toEqual([null, {}, []])
   })

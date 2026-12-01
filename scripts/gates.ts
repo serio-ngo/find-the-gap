@@ -50,13 +50,18 @@ export const gateReport = (world: Part, rows: Row[]) => {
   const used = world.wings.flatMap((w) => w.suites.flatMap((s) => s.rooms.flatMap((r) => r.monsters)))
   const all = sum(fields)
   const herringIn = (room: Room) => monsters(room).some((r) => !r.gap && all(r) >= all(monsters(room).find((x) => x.gap)!) - 1e-12)
+  const bounded = certain.map((room) => {
+    const options = hintsOf(room).map((h) => h.field).filter((f) => fields.includes(f))
+    const budget = hintBudget(room)
+    const scores = Array.from({ length: 1 << options.length }, (_, mask) => options.filter((_, i) => mask & (1 << i)))
+      .filter((fs) => fs.length <= budget).map((fs) => hit(room, sum(fs), 1))
+    return { prescribed: hit(room, sum(options.slice(0, budget)), 1), max: Math.max(...scores) }
+  })
   return {
     fields: Object.fromEntries(channels.map((f) => [f, mean(sum([f]))])),
     reader: mean(all),
-    readerAtBudget: certain.reduce((t, room) => {
-      const read = hintsOf(room).slice(0, hintBudget(room)).map((h) => h.field).filter((f) => fields.includes(f))
-      return t + hit(room, sum(read), 1)
-    }, 0) / certain.length,
+    readerAtBudget: bounded.reduce((t, s) => t + s.prescribed, 0) / certain.length,
+    readerBestPlayable: bounded.reduce((t, s) => t + s.max, 0) / certain.length,
     anti: mean(all, -1),
     chance: certain.reduce((t, room) => t + 1 / room.monsters.length, 0) / certain.length,
     herrings: certain.filter(herringIn).length,
@@ -71,6 +76,7 @@ export const gateReport = (world: Part, rows: Row[]) => {
 export const failed = (g: ReturnType<typeof gateReport>) => [
   ...Object.entries(g.fields).filter(([, share]) => share > CEILING).map(([f]) => `field ${f}`),
   ...g.reader > CEILING ? ['reader'] : [],
+  ...g.readerBestPlayable > CEILING ? ['budget reader'] : [],
   ...g.reader < g.chance - 1e-12 ? ['reader floor'] : [],
   ...g.anti > CEILING ? ['anti-reader'] : [],
   ...g.herrings < 2 ? ['herrings'] : [],

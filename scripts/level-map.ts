@@ -38,7 +38,7 @@ for (const w of world.wings) {
 const g = gateReport(world, rows)
 out.push('### Gates', '', '| Gate | Value | Limit |', '|---|---|---|',
   ...Object.entries(g.fields).map(([f, v]) => `| field ${f} | ${v.toFixed(2)} | 0.65 |`),
-  `| reader | ${g.reader.toFixed(2)} | 0.65 |`, `| reader within clue budget | ${g.readerAtBudget.toFixed(3)} | 0.65 |`, `| rooms with a red herring | ${g.herrings} of 4 | 2 |`, `| permutation p | ${g.p.toFixed(3)} | 0.05 |`,
+  `| reader | ${g.reader.toFixed(2)} | 0.65 |`, `| predeclared clue order | ${g.readerAtBudget.toFixed(3)} | 0.65 |`, `| best playable clue subsets | ${g.readerBestPlayable.toFixed(3)} | 0.65 |`, `| rooms with a red herring | ${g.herrings} of 4 | 2 |`, `| permutation p | ${g.p.toFixed(3)} | 0.05 |`,
   `| certain values seen on both sides | ${g.mixed} | true |`, `| gap and control values equal | ${g.mirrored} | true |`, `| reused rows | ${g.reused} | 0 |`, '')
 
 const cut = Object.entries(curation)

@@ -73,6 +73,7 @@ let first = false
 let receipt = newReceipt()
 let kept = ''
 let sending = ''
+let walkId = 0
 
 const clock = () => (root.dataset.phase === 'paused' ? pausedAt : performance.now()) - lost
 const rec = () => recs.get(room.id)
@@ -87,6 +88,11 @@ const scene = (): Scene => {
 
 const phase = (p: string) => (root.dataset.phase = p)
 
+const cancelWalk = () => {
+  walkId++
+  delete root.dataset.walking
+}
+
 const setBriefing = (open: boolean) => {
   briefingEl.hidden = !open
   briefingBtn.setAttribute('aria-expanded', String(open))
@@ -100,6 +106,7 @@ const setCalm = (b: boolean) => {
 
 const setPause = (p: boolean) => {
   if (root.dataset.phase !== (p ? 'play' : 'paused')) return
+  cancelWalk()
   if (p) pausedAt = performance.now()
   else lost += performance.now() - pausedAt
   phase(p ? 'paused' : 'play')
@@ -175,31 +182,48 @@ const move = (dx: number, dy: number, look = true) => {
   if (!('to' in r)) {
     const turn = r !== at || waitingAt({ x: at.x + dx, y: at.y + dy })
     at = r
-    return arrive(look, look && turn)
+    return arrive(look, turn)
   }
   if (passable(r, { found, accused, room, world })) go(r.to)
 }
 
-const walk = (kind: string, i: number) => {
+const walk = async (kind: string, i: number) => {
+  cancelWalk()
   if (kind === 't') return stamp(i)
   if (kind === 'm' && reach(lay, at).monsters.includes(i)) return stamp(i)
+  const active = walkId
+  const from = room
   const door = kind === 'd' ? lay.doors[i] : undefined
   const goal = (p: Spot) => (kind === 'm' ? reach(lay, p).monsters.includes(i) : kind === 'h' && p.x === lay.spots[i]!.x && p.y === lay.spots[i]!.y)
-  let m = path(lay, at, goal, door)
-  if (!m && door && waitingAt(entry(lay, door.to, true))) {
-    arrive(false, true)
-    m = path(lay, at, goal, door)
+  root.dataset.walking = ''
+  try {
+    for (let k = 0; k < lay.w * lay.h && active === walkId && room === from; k++) {
+      const before = rec()?.encounter.waiting ?? -1
+      const plan = door && waitingAt(entry(lay, door.to, true)) ? { ...lay, departed: new Set([...lay.departed, before]) } : lay
+      const m = path(plan, at, goal, door)
+      if (!m?.length) {
+        if (kind === 'h' && m) arrive()
+        return
+      }
+      const [dx, dy] = m[0]!
+      move(dx, dy, m.length === 1)
+      const waiting = rec()?.encounter.waiting ?? -1
+      if (m.length === 1 && (kind === 'h' || door)) return
+      if (waiting >= 0 && waiting !== before) await new Promise((resume) => setTimeout(resume, 320))
+    }
+  } finally {
+    if (active === walkId) delete root.dataset.walking
   }
-  if (!m?.length) {
-    if (kind === 'h' && m) arrive()
-    return
-  }
-  m.forEach(([dx, dy], j) => move(dx, dy, j === m.length - 1))
 }
 
-const travel = (id: string) => visited.has(id) && id !== room.id && go(id)
+const travel = (id: string) => {
+  if (!visited.has(id) || id === room.id) return
+  cancelWalk()
+  go(id)
+}
 
 const stamp = (i: number) => {
+  cancelWalk()
   const r = rec()
   if (!r || r.pick >= 0) return
   const close = reach(lay, at).monsters
@@ -221,6 +245,7 @@ const stamp = (i: number) => {
 }
 
 const start = () => {
+  cancelWalk()
   contribute()
   found = new Set()
   accused = new Set()
@@ -289,7 +314,7 @@ setCalm(motion.matches)
 motion.onchange = (e) => !toggled && setCalm(e.matches)
 phase('start')
 root.tabIndex = -1
-bindInput(root, { pause: () => setPause(root.dataset.phase === 'play'), move, walk, stamp, travel })
+bindInput(root, { pause: () => setPause(root.dataset.phase === 'play'), move: (dx, dy) => { cancelWalk(); move(dx, dy) }, walk, stamp, travel })
 $('.ftg-play').onclick = start
 $('.ftg-again').onclick = start
 briefingBtn.onclick = () => { if (root.dataset.phase === 'play') setBriefing(briefingEl.hidden === true) }
