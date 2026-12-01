@@ -111,7 +111,8 @@ const setPause = (p: boolean) => {
   else lost += performance.now() - pausedAt
   phase(p ? 'paused' : 'play')
   pauseEl.hidden = !p
-  if (!p) root.focus({ preventScroll: true })
+  const focus = p ? $('.ftg-resume') : root
+  focus.focus({ preventScroll: true })
 }
 
 const fin = (r: Rec) => {
@@ -119,12 +120,12 @@ const fin = (r: Rec) => {
   Object.assign(r, r.aim.read(all[r.room]!.monsters.map((_, i) => i)))
 }
 
-const arrive = (turn = false) => {
+const arrive = (turn = false, reveal = true) => {
   const r = rec()
   const before = reach(lay, at)
   before.hidden.forEach((d) => found.add(d.id))
-  if (lay.spots.some((p) => p.x === at.x && p.y === at.y)) dug.add(`${room.id}|${at.x},${at.y}`)
-  const k = lay.items[before.station]?.code ?? -1
+  if (reveal && lay.spots.some((p) => p.x === at.x && p.y === at.y)) dug.add(`${room.id}|${at.x},${at.y}`)
+  const k = reveal ? lay.items[before.station]?.code ?? -1 : -1
   const heard = !!r && r.pick < 0 && revealHint(room, r.stations, k)
   let motionEvent = ''
   if (r && r.pick < 0) {
@@ -146,6 +147,7 @@ const arrive = (turn = false) => {
     ...(heard ? [root.querySelector('.ftg-sheet')?.getAttribute('aria-label'), briefingBtn.getAttribute('aria-label')] : []),
     motionEvent,
   ].filter(Boolean).join('. ')
+  return heard
 }
 
 const go = (to: string) => {
@@ -167,7 +169,7 @@ const go = (to: string) => {
     recs.set(to, r)
     order.push(r)
   }
-  arrive()
+  arrive(false, false)
   briefingBtn.hidden = !room.monsters.length
   setBriefing(firstEntry && !!room.monsters.length)
 }
@@ -206,7 +208,7 @@ const walk = async (kind: string, i: number) => {
         return
       }
       const [dx, dy] = m[0]!
-      move(dx, dy)
+      if (move(dx, dy)) return
       const waiting = rec()?.encounter.waiting ?? -1
       if (m.length === 1 && (kind === 'h' || door)) return
       if (waiting >= 0 && waiting !== before) await new Promise((resume) => setTimeout(resume, 320))
@@ -320,7 +322,7 @@ $('.ftg-again').onclick = start
 briefingBtn.onclick = () => { if (root.dataset.phase === 'play') setBriefing(briefingEl.hidden === true) }
 $('.ftg-brief-close').onclick = () => { setBriefing(false); briefingBtn.focus() }
 briefingEl.onkeydown = (e) => {
-  if (e.key !== 'Escape') return
+  if (e.key !== 'Escape' || root.dataset.phase !== 'play') return
   e.stopPropagation()
   setBriefing(false)
   briefingBtn.focus()

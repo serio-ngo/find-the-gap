@@ -95,8 +95,7 @@ export class Run {
   }
 
   async sync() {
-    await expect(this.page.locator('.ftg')).not.toHaveAttribute('data-walking', '')
-    await expect(this.page.locator('.ftg-hero')).toHaveCount(1)
+    await this.page.locator('.ftg:not([data-walking]) .ftg-hero').waitFor({ state: 'attached' })
     const state = await this.page.locator('.ftg').evaluate((root: HTMLElement) => {
       const readSpot = (e: SVGElement) => ({ x: Number(e.dataset.x), y: Number(e.dataset.y) })
       const hero = root.querySelector<SVGElement>('.ftg-hero')!
@@ -188,7 +187,7 @@ export class Run {
   async go(id: string) {
     for (const to of route(this.room.id, id)) {
       if (this.lay.doors.find((d) => d.to === to)!.trunk && !this.accused.has(this.room.id)) await this.accuse(this.pick(this.room))
-      await this.door(to)
+      for (let attempts = 0; this.room.id !== to && attempts < 4; attempts++) await this.door(to)
       expect(this.room.id, `walking to ${to}`).toBe(to)
     }
   }
