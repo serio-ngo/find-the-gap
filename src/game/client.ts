@@ -147,7 +147,6 @@ const arrive = (turn = false, reveal = true) => {
     ...(heard ? [root.querySelector('.ftg-sheet')?.getAttribute('aria-label'), briefingBtn.getAttribute('aria-label')] : []),
     motionEvent,
   ].filter(Boolean).join('. ')
-  return heard
 }
 
 const go = (to: string) => {
@@ -179,12 +178,13 @@ const waitingAt = (p: Spot) => {
   return waiting?.x === p.x && waiting.y === p.y
 }
 
-const move = (dx: number, dy: number) => {
+const move = (dx: number, dy: number, reveal = true) => {
   const r = step(lay, at, dx, dy)
   if (!('to' in r)) {
-    const turn = r !== at || waitingAt({ x: at.x + dx, y: at.y + dy })
+    const moved = r !== at
+    const turn = moved || waitingAt({ x: at.x + dx, y: at.y + dy })
     at = r
-    return arrive(turn)
+    return arrive(turn, reveal && moved)
   }
   if (passable(r, { found, accused, room, world })) go(r.to)
 }
@@ -208,7 +208,7 @@ const walk = async (kind: string, i: number) => {
         return
       }
       const [dx, dy] = m[0]!
-      if (move(dx, dy)) return
+      move(dx, dy, kind === 'h' && m.length === 1)
       const waiting = rec()?.encounter.waiting ?? -1
       if (m.length === 1 && (kind === 'h' || door)) return
       if (waiting >= 0 && waiting !== before) await new Promise((resume) => setTimeout(resume, 320))
