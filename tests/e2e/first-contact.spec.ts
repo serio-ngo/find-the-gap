@@ -21,11 +21,12 @@ test('the hot spots and the D-pad walk the hero', async ({ page }) => {
   await expect(page.locator('.ftg-resume')).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(briefing).toBeVisible()
-  await page.locator('[data-walk="m0"]').dispatchEvent('click')
-  await expect(page.locator('.ftg-mon').first()).toHaveAttribute('data-near', '')
+  await page.locator('[data-walk="m2"]').dispatchEvent('click')
+  await expect(page.locator('.ftg-mon').nth(2)).toHaveAttribute('data-near', '')
+  await expect(page.locator('.ftg-st[data-read]')).toHaveCount(0)
   for (const [k, it] of r.lay.items.entries()) {
     await page.locator(`[data-walk="h${r.lay.spots.findIndex((p) => p.x === it.x && p.y === it.y)}"]`).dispatchEvent('click')
-    await expect(page.locator('.ftg-st').nth(k)).toHaveAttribute('data-near', '')
+    await expect(page.locator('.ftg-st').nth(k)).toHaveAttribute('data-read', String(k))
   }
   const before = await hero(page)
   for (const [dir, dx, dy] of [[l.down, 0, 1], [l.up, 0, -1], [l.left, -1, 0], [l.right, 1, 0]] as const) {

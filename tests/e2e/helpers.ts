@@ -122,12 +122,7 @@ export class Run {
     this.lay.resolved = state.resolved
     this.waiting = state.waiting
     reach(this.lay, this.at).hidden.forEach((d) => this.found.add(d.id))
-    const list = this.reads.get(this.room.id) ?? []
-    for (const i of state.reads) {
-      const code = this.lay.items[i]!.code
-      if (!list.includes(code)) list.push(code)
-    }
-    this.reads.set(this.room.id, list)
+    this.reads.set(this.room.id, state.reads.map((i) => this.lay.items[i]!.code))
   }
 
   async move([dx, dy]: readonly [number, number]) {
@@ -187,7 +182,7 @@ export class Run {
   async go(id: string) {
     for (const to of route(this.room.id, id)) {
       if (this.lay.doors.find((d) => d.to === to)!.trunk && !this.accused.has(this.room.id)) await this.accuse(this.pick(this.room))
-      for (let attempts = 0; this.room.id !== to && attempts < 4; attempts++) await this.door(to)
+      await this.door(to)
       expect(this.room.id, `walking to ${to}`).toBe(to)
     }
   }
