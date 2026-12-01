@@ -58,7 +58,7 @@ export const panel = (s: Scene, k: number, mon = -1) => {
   return `<div class="ftg-sheet ftg-comparison" role="group" aria-label="${f(s.l.reading, cs[0]!.name, cs.map((c, i) => `${f(s.l.pick, i + 1)} ${c.say}`).join(', '))}"><div class="ftg-base">${symbol(hintIcon(st))}</div>${cs.map((c, i) => `${numbered(s, i)}${c.svg('ftg-clue')}</div>`).join('')}</div>`
 }
 
-export const briefing = (s: Scene) => {
+export const briefing = (s: Pick<Scene, 'room' | 'monsters' | 'lay' | 'read' | 'l'>) => {
   const relation = s.room.relation
   const stage = s.monsters[0] ? BINDINGS.filter((b) => s.room.stage.includes(b.field)).map((b) => clue(b, s.monsters[0]!, s.l)) : []
   const budget = hintBudget(s.room)

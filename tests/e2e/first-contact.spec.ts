@@ -12,6 +12,12 @@ test('the hot spots and the D-pad walk the hero', async ({ page }) => {
   const r = new Run(page)
   await r.go(t1!.id)
   const root = page.locator('.ftg')
+  const briefing = page.locator('.ftg-brief')
+  await expect(briefing).toBeVisible()
+  await expect(briefing.locator('[data-art="git-hero-briefing"]')).toHaveCSS('background-image', /url\(/)
+  await page.locator('.ftg-brief-close').click()
+  await page.locator('.ftg-brief-toggle').click()
+  await expect(briefing).toBeVisible()
   await page.locator('[data-walk="m0"]').dispatchEvent('click')
   await expect(page.locator('.ftg-mon').first()).toHaveAttribute('data-near', '')
   for (const [k, it] of r.lay.items.entries()) {

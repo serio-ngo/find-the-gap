@@ -17,8 +17,8 @@ export const druse = (v: string) => {
 }
 
 const INK = '#38291F'
-export const MONSTER_MATERIALS = ['monster-sandstone', 'monster-slate', 'monster-brass'] as const
-const MATERIAL_COLORS = ['#C59B6C', '#818B87', '#B5824B']
+export const MONSTER_MATERIALS = ['monster-sandstone', 'monster-slate', 'monster-brass', 'monster-moss'] as const
+const MATERIAL_COLORS = ['#C59B6C', '#818B87', '#B5824B', '#6E7447']
 
 export const monsterDefs = (resolve: (name: string) => string) => MONSTER_MATERIALS.map((name) =>
   `<pattern id="rg-${name}" x="-32" y="-31" width="64" height="63" patternUnits="userSpaceOnUse" viewBox="0 0 64 63"><image href="${resolve(name)}" width="64" height="63" preserveAspectRatio="xMidYMid slice"/></pattern>`

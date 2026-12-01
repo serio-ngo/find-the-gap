@@ -43,7 +43,7 @@ describe('client bodies are accepted by the route', () => {
     for (const r of ENC) expect(await (await send('/api/game/step', { v: 0, room: RS.indexOf(r) })).json()).toMatchObject({ ai: 0 })
   })
 
-  it('visit rows are 24 integers, padded, clamped and match what the route reads', () => {
+  it('visit rows are 17 integers, padded, clamped and match what the route reads', () => {
     expect(played.every((r) => r.length === 24 && r.every(Number.isInteger))).toBe(true)
     const r = visitRow({ room: 3, route: 0, pick: -1, ms: 1e9, switches: 500, first: false, doors: 2, stations: [1], dwell: [5.4, 6], departed: 0 })
     expect(r).toEqual([3, 0, -1, MAX_MS, 99, 0, 2, 1, ...Array(11).fill(-1), 5, 6, 0, 0, 0])

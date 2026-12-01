@@ -54,7 +54,7 @@ const dress = () => {
   materials.innerHTML = monsterDefs(art)
 }
 dress()
-Promise.all([...ART, ...Object.values(ICONS), ...surfaces, ...MONSTER_MATERIALS, 'git-hero-portrait'].map((n) => keep(n).catch(() => {}))).then(dress)
+Promise.all([...ART, ...Object.values(ICONS), ...surfaces, ...MONSTER_MATERIALS, 'git-hero-portrait', 'git-hero-briefing'].map((n) => keep(n).catch(() => {}))).then(dress)
 
 let room = byId.get(world.start)!
 let lay = layout(world, room, rows)

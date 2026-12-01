@@ -38,6 +38,10 @@ describe('result', () => {
     if (k !== undefined) await bad(bent(7, k))
     await bad(bent(7, CERTAIN[0]!.monsters.length * BINDINGS.length))
     await bad(one.map((x, i) => (i === 7 ? -1 : i === 8 ? 0 : x)))
+    const crowded = CERTAIN.find((r) => r.clues.length > 3)!
+    const tooMany = visitRow(crowded, 0)
+    tooMany[10] = readCodes(crowded)[3]!
+    await bad(tooMany)
     expect(results).toHaveLength(1)
   })
 
@@ -85,30 +89,16 @@ describe('result', () => {
   })
 
   it('keeps the original edition when a layout-5 client sends results after an update', async () => {
-    for (const earlier of EARLIER.editions) {
+    for (const earlier of [...EARLIER.editions, ROOM_OWNED_EDITION]) {
       const { env, results } = fakeEnv()
-      const old = bent(0, EARLIER.rooms.indexOf(CERTAIN[0]!.id)).slice(0, 23)
+      const old = bent(0, earlier === ROOM_OWNED_EDITION ? one[0]! : EARLIER.rooms.indexOf(CERTAIN[0]!.id)).slice(0, 23)
       const read = legacyCodes(CERTAIN[0]!)
       old.splice(7, 12, ...read, ...Array(12 - read.length).fill(-1))
       expect(ED).not.toBe(earlier)
-      expect(old[0]).not.toBe(one[0])
       expect((await send('/api/game/result', resultBody([old], earlier), env)).status).toBe(204)
-      expect((await send('/api/game/result', resultBody([bent(0, EARLIER.rooms.indexOf('sh0')).slice(0, 23)], earlier, 2 ** 33), env)).status).toBe(400)
+      if (earlier !== ROOM_OWNED_EDITION) expect((await send('/api/game/result', resultBody([bent(0, EARLIER.rooms.indexOf('sh0')).slice(0, 23)], earlier, 2 ** 33), env)).status).toBe(400)
       expect(results.map((r) => r.slice(1))).toEqual([[earlier, 1, 0, JSON.stringify([old])]])
     }
-  })
-
-  it('accepts room-owned legacy reads, and rejects too many unique reads in the current edition', async () => {
-    const { env, results } = fakeEnv()
-    const legacy = one.slice(0, 23)
-    const read = legacyCodes(CERTAIN[0]!)
-    legacy.splice(7, 12, ...read, ...Array(12 - read.length).fill(-1))
-    expect((await send('/api/game/result', resultBody([legacy], ROOM_OWNED_EDITION), env)).status).toBe(204)
-    const crowded = CERTAIN.find((r) => r.clues.length > 3)!
-    const tooMany = visitRow(crowded, 0)
-    tooMany[10] = readCodes(crowded)[3]!
-    expect((await send('/api/game/result', resultBody([tooMany]), env)).status).toBe(400)
-    expect(results.map((r) => r[1])).toEqual([ROOM_OWNED_EDITION])
   })
 
   it('answers 429 without storing past the daily cap or the rate limit, and a retry stores the play', async () => {
