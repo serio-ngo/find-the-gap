@@ -1,14 +1,17 @@
 import { rooms } from './engine.ts'
-import { hash, monster } from './gen.ts'
+import { esc } from './chart.ts'
+import { hash, monster, skinOf } from './gen.ts'
 import { art, icon, itemOf } from './items.ts'
-import { BINDINGS, clueOf } from './levels/observations.ts'
-import type { Binding } from './levels/observations.ts'
+import { BINDINGS, clueOf, hintBudget } from './levels/observations.ts'
+import type { Binding, Hint, Relation } from './levels/observations.ts'
 import { look } from './view.ts'
 import type { Scene, Slim } from './view.ts'
 
 export const ICON: Record<Binding['station'], string> = { lamp: 'lamp', padlock: 'lock', ring: 'ring10', drone: 'drone', crack: 'crack' }
+export const hintIcon = (h: Hint) => h.field === 'legend' ? 'unknown' : ICON[h.station]
 const GEM = '<rect x="5" y="5" width="14" height="14" stroke="#2B2620" stroke-width="1.6" transform="rotate(45 12 12)"'
 const TINT: Record<string, string> = { odd_revision: '#DDEFEC', missing_link: '#F3DCE7', pair: '#E5DFF5', lock_only: '#F5E6CF' }
+const LEGEND: Record<Relation, string> = { odd_revision: '◆ = ◆　◆ ≠ ◇', missing_link: '● ◆ ∅', pair: '● ◆ ●', lock_only: '✓ → ✗' }
 
 export const f = (s: string | undefined, ...v: (string | number)[]) => v.reduce<string>((t, x) => t.replace(/\{\w+\}/, String(x)), s ?? '')
 
@@ -30,6 +33,10 @@ export const describe = (m: Slim, l: Scene['l']) => {
   return `${m.values.join(', ')}; ${f(l.eyes, c <= 3 ? 1 : c === 4 ? 2 : 3)}`
 }
 
+const symbol = (name: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#rg-i-${name}"/></svg>`
+const figure = (s: Scene, i: number) => monster(s.monsters[i]!, skinOf(s.room.id, i))
+const numbered = (s: Scene, i: number) => `<div class="ftg-col" data-suspect="${i}">${figure(s, i)}<b aria-hidden="true">${i + 1}</b>`
+
 const clue = (b: Binding, m: Slim, l: Scene['l']) => {
   const v = clueOf(b.field, m.context!)
   const on = b.field === 'job' ? v === 'success' : Number(v) > 0
@@ -39,24 +46,39 @@ const clue = (b: Binding, m: Slim, l: Scene['l']) => {
   return { name, say, svg: (size: string) => `<svg class="${size}" viewBox="0 0 24 24" opacity="${on || b.field === 'share' ? 1 : 0.2}"><use href="#rg-i-${b.field === 'job' && !on ? 'smoke' : ICON[b.station]}"/>${n === '' ? '' : `<text x="23" y="23" text-anchor="end">${n}</text>`}</svg>` }
 }
 
-const UNKNOWN = '<svg class="ftg-clue" viewBox="0 0 24 24"><use href="#rg-i-unknown"/></svg>'
-
 export const panel = (s: Scene, k: number, mon = -1) => {
   const st = s.lay.items[k]
-  if (!st && mon >= 0) {
-    const own = s.lay.items.filter((x) => x.m === mon)
-    const got = own.filter((x) => s.read.some((c) => c % BINDINGS.length === x.code % BINDINGS.length))
-    return `<div class="ftg-sheet" role="group" aria-label="${f(s.l.found, mon + 1, got.length, own.length)}"><div class="ftg-col">${monster(s.monsters[mon]!)}<div class="ftg-clues">${got.map((x) => clue(x, s.monsters[mon]!, s.l).svg('ftg-clue')).join('')}${UNKNOWN.repeat(own.length - got.length)}</div></div></div>`
+  if ((!st || !s.read.includes(st.code)) && mon >= 0) return `<div class="ftg-sheet" role="group" aria-label="${esc(describe(s.monsters[mon]!, s.l))}">${numbered(s, mon)}</div></div>`
+  if (!st || !s.read.includes(st.code)) return `<div class="ftg-idle" role="img" aria-label="${s.l.idle}">${symbol('unknown')}${symbol('unknown')}</div>`
+  if (st.field === 'legend') {
+    const r = s.room.relation!
+    return `<div class="ftg-sheet" role="img" aria-label="${s.l[`legend_${r}`]}"><div class="ftg-legend" aria-hidden="true">${LEGEND[r]}</div></div>`
   }
-  if (!st) return `<div class="ftg-idle" role="img" aria-label="${s.l.idle}"><svg viewBox="0 0 24 24"><use href="#rg-i-unknown"/></svg><svg viewBox="0 0 24 24"><use href="#rg-i-unknown"/></svg></div>`
   const cs = s.monsters.map((m) => clue(st, m, s.l))
-  return `<div class="ftg-sheet" role="group" aria-label="${f(s.l.reading, cs[0]!.name, cs.map((c, i) => `${f(s.l.pick, i + 1)} ${c.say}`).join(', '))}"><div class="ftg-base"><svg viewBox="0 0 24 24"><use href="#rg-i-${ICON[st.station]}"/></svg></div>${s.monsters.map((m, i) => `<div class="ftg-col"${i === st.m ? ' data-own' : ''}>${monster(m)}${cs[i]!.svg('ftg-clue')}</div>`).join('')}</div>`
+  return `<div class="ftg-sheet ftg-comparison" role="group" aria-label="${f(s.l.reading, cs[0]!.name, cs.map((c, i) => `${f(s.l.pick, i + 1)} ${c.say}`).join(', '))}"><div class="ftg-base">${symbol(hintIcon(st))}</div>${cs.map((c, i) => `${numbered(s, i)}${c.svg('ftg-clue')}</div>`).join('')}</div>`
 }
+
+export const briefing = (s: Scene) => {
+  const relation = s.room.relation
+  const stage = s.monsters[0] ? BINDINGS.filter((b) => s.room.stage.includes(b.field)).map((b) => clue(b, s.monsters[0]!, s.l)) : []
+  const budget = hintBudget(s.room)
+  const marks = s.lay.items.map((h) => {
+    const read = s.read.includes(h.code)
+    const label = f(read ? s.l.hintRead : s.l.hintUnread, s.l[h.field === 'legend' ? 'legendName' : h.station]!)
+    return `<span role="img" aria-label="${esc(label)}"${read ? ' data-read' : ''}>${symbol(hintIcon(h))}</span>`
+  })
+  return `<span class="ftg-brief-relation" role="img" aria-label="${relation ? s.l[relation] : s.l.brief}">${relation ? icon(relation) : symbol('seal')}</span>` +
+    `<span class="ftg-brief-stage">${stage.map((c) => `<span role="img" aria-label="${c.name}: ${c.say}">${c.svg('ftg-clue')}</span>`).join('')}</span>` +
+    `<span class="ftg-brief-clues" role="group" aria-label="${f(s.l.remaining, budget - s.read.length, budget)}">${marks.join('')}</span>`
+}
+
+export const trail = (s: Scene) => [...s.lay.departed].map((i) =>
+  `<button data-walk="t${i}" aria-label="${esc(f(s.l.trail, i + 1, describe(s.monsters[i]!, s.l)))}"${s.pick >= 0 ? ' disabled' : ''}>${figure(s, i)}<span aria-hidden="true">${symbol('trail')}<b>${i + 1}</b></span></button>`).join('')
 
 export const result = (s: Scene) => {
   const m = s.monsters[s.pick]!
   const mark = s.room.certain ? `<svg viewBox="0 0 24 24" role="img" aria-label="${s.hit ? s.l.hit : s.l.miss}">${GEM} fill="${s.hit ? '#E8C26A' : '#CFC6AF'}"/><path d="${s.hit ? 'M8,12 L11,15 L16,9' : 'M9,9 L15,15 M15,9 L9,15'}" stroke="#2B2620" stroke-width="2" fill="none"/></svg><b>+${s.gain}</b>` : ''
-  return `<div class="ftg-done">${mark}<span class="ftg-sha">${foot(m)}</span><span role="img" aria-label="${s.l[itemOf(m)]}">${icon(itemOf(m))}</span></div>`
+  return `<div class="ftg-done">${mark}<span class="ftg-sha">${esc(foot(m))}</span><span role="img" aria-label="${s.l[itemOf(m)]}">${icon(itemOf(m))}</span></div>`
 }
 
 export const branch = (s: Scene) => {

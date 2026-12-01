@@ -8,7 +8,7 @@ import { hash } from '../../src/game/gen.ts'
 import { rows } from '../../src/game/levels/rows.ts'
 import { world } from '../../src/game/levels/world.ts'
 import type { Room } from '../../src/game/levels/observations.ts'
-import { entry, layout, passable, path, reach, step } from '../../src/game/view.ts'
+import { entry, layout, path, reach } from '../../src/game/view.ts'
 import type { Gate, Spot } from '../../src/game/view.ts'
 
 export type Lang = 'pl' | 'en'
@@ -19,6 +19,7 @@ const shown = async (el: Locator) => {
 }
 export const run = JSON.parse(readFileSync('src/game/eval/ai-run.json', 'utf8')) as AiRun
 export const strings = JSON.parse(readFileSync('src/game/strings.json', 'utf8')) as {
+  intro: Record<Lang, string>
   visible: Record<Lang, Record<string, string>>
   labels: Record<Lang, Record<string, string>>
 }
@@ -53,11 +54,6 @@ export const chartName = (visits: Visit[], lang: Lang = 'en') =>
   label(report(world, rowsById, visits, run.picks), { ...strings.visible[lang], chart: strings.labels[lang].chart } as Labels)
 
 const KEYS: Record<string, string> = { '1,0': 'ArrowRight', '-1,0': 'ArrowLeft', '0,1': 'ArrowDown', '0,-1': 'ArrowUp' }
-const tiles = (lay: ReturnType<typeof layout>, from: Spot, goal: (p: Spot) => boolean, door?: Gate) => {
-  const m = path(lay, from, goal, door)
-  if (!m) throw new Error('no path')
-  return m
-}
 
 const route = (from: string, to: string) => {
   const prev = new Map([[from, '']])
@@ -90,6 +86,7 @@ export class Run {
   accused = new Set<string>()
   reads = new Map<string, number[]>()
   visits: Visit[] = []
+  waiting = -1
 
   constructor(page: Page, keys = false, pick = right) {
     this.page = page
@@ -97,42 +94,71 @@ export class Run {
     this.pick = pick
   }
 
-  private see() {
-    const near = reach(this.lay, this.at)
-    near.hidden.forEach((d) => this.found.add(d.id))
-    if (near.station < 0) return
-    const k = this.lay.items[near.station]!.code
+  async sync() {
+    await expect(this.page.locator('.ftg-hero')).toHaveCount(1)
+    const state = await this.page.locator('.ftg').evaluate((root: HTMLElement) => {
+      const readSpot = (e: SVGElement) => ({ x: Number(e.dataset.x), y: Number(e.dataset.y) })
+      const hero = root.querySelector<SVGElement>('.ftg-hero')!
+      const monsters = [...root.querySelectorAll<SVGElement>('.ftg-mon')]
+      return {
+        here: root.dataset.phase === 'end' ? 'gate' : root.dataset.room!,
+        hero: readSpot(hero),
+        monsters: monsters.map(readSpot),
+        waiting: monsters.findIndex((e) => e.hasAttribute('data-waiting')),
+        resolved: monsters.some((e) => e.hasAttribute('data-picked')),
+        departed: monsters.flatMap((e, i) => e.hasAttribute('data-departed') ? [i] : []),
+        reads: [...root.querySelectorAll<SVGElement>('.ftg-st[data-read]')].map((e) => Number(e.dataset.st)),
+      }
+    })
+    if (state.here !== this.room.id) {
+      this.room = byId.get(state.here)!
+      this.lay = layout(world, this.room, rowsById)
+    }
+    if (state.here === world.gate) return
+    this.at = state.hero
+    this.lay.monsters = state.monsters
+    this.lay.departed = new Set(state.departed)
+    this.lay.resolved = state.resolved
+    this.waiting = state.waiting
+    reach(this.lay, this.at).hidden.forEach((d) => this.found.add(d.id))
     const list = this.reads.get(this.room.id) ?? []
-    if (!list.includes(k)) this.reads.set(this.room.id, [...list, k])
-  }
-
-  private enter(to: string) {
-    const from = this.room.id
-    this.room = byId.get(to)!
-    this.lay = layout(world, this.room, rowsById)
-    this.at = entry(this.lay, from)
-    this.see()
-  }
-
-  private open(d: Gate) {
-    return passable(d, { found: this.found, accused: this.accused, room: this.room, world })
+    for (const i of state.reads) {
+      const code = this.lay.items[i]!.code
+      if (!list.includes(code)) list.push(code)
+    }
+    this.reads.set(this.room.id, list)
   }
 
   async move([dx, dy]: readonly [number, number]) {
     await this.page.keyboard.press(KEYS[`${dx},${dy}`]!)
-    const r = step(this.lay, this.at, dx, dy)
-    if (!('to' in r)) {
-      this.at = r
-      this.see()
-    } else if (this.open(r)) this.enter(r.to)
+    await this.sync()
   }
 
   async walk(goal: (p: Spot) => boolean, door?: Gate) {
-    for (const m of tiles(this.lay, this.at, goal, door)) await this.move(m)
+    const from = this.room.id
+    for (let t = 0; t < this.lay.w * this.lay.h * 2; t++) {
+      const threshold = door && entry(this.lay, door.to, true)
+      const waiting = this.lay.monsters[this.waiting]
+      const board = threshold && waiting?.x === threshold.x && waiting.y === threshold.y
+        ? { ...this.lay, departed: new Set([...this.lay.departed, this.waiting]) }
+        : this.lay
+      const route = path(board, this.at, goal, door)
+      if (!route) throw new Error('no path')
+      if (!route[0]) return
+      const last = route.length === 1
+      await this.move(route[0])
+      if (this.room.id !== from || (door && last)) return
+    }
+    throw new Error('walking did not reach its target')
   }
 
-  station = (k: number) => this.walk((p) => reach(this.lay, p).station === k)
-  monster = (i: number) => this.walk((p) => reach(this.lay, p).monsters.includes(i))
+  station = async (k: number) => {
+    const item = this.lay.items[k]!
+    const spot = this.lay.spots.findIndex((p) => p.x === item.x && p.y === item.y)
+    await this.page.locator(`[data-walk="h${spot}"]`).dispatchEvent('click')
+    await this.sync()
+  }
+  monster = (i: number) => this.walk((p) => this.lay.departed.has(i) || reach(this.lay, p).monsters.includes(i))
   beside = (id: string) => this.walk((p) => reach(this.lay, p).hidden.some((d) => d.to === id))
 
   async door(to: string) {
@@ -141,16 +167,13 @@ export class Run {
     if (this.keys) return this.walk(() => false, d)
     const hot = this.page.locator(`[data-walk="d${i}"]`)
     await (phone() && (await shown(hot)) ? hot.tap() : hot.dispatchEvent('click'))
-    const m = tiles(this.lay, this.at, () => false, d)
-    for (const [dx, dy] of m.slice(0, -1)) this.at = step(this.lay, this.at, dx, dy) as Spot
-    this.see()
-    if (this.open(d)) this.enter(to)
+    await this.sync()
   }
 
   async accuse(i: number) {
     await expect(this.page.locator('.ftg')).toHaveAttribute('data-room', this.room.id)
     await this.monster(i)
-    const stamp = this.page.locator(`[data-walk="m${i}"]`)
+    const stamp = this.page.locator(`[data-walk="${this.lay.departed.has(i) ? 't' : 'm'}${i}"]`)
     if (this.keys) {
       await stamp.focus()
       await this.page.keyboard.press('Enter')
@@ -164,6 +187,7 @@ export class Run {
     for (const to of route(this.room.id, id)) {
       if (this.lay.doors.find((d) => d.to === to)!.trunk && !this.accused.has(this.room.id)) await this.accuse(this.pick(this.room))
       await this.door(to)
+      expect(this.room.id, `walking to ${to}`).toBe(to)
     }
   }
 

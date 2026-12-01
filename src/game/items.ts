@@ -2,7 +2,7 @@ import type { Row } from './levels/observations.ts'
 
 const local = new Map<string, string>()
 
-export const art = (name: string) => local.get(name) ?? new URL(`./art/${name}.webp`, import.meta.url).href
+export const art = (name: string) => local.get(name) ?? new URL(`./art/${name}.webp?no-inline`, import.meta.url).href
 
 export const keep = (name: string) => fetch(art(name)).then((r) => r.blob()).then((b) => new Promise<void>((done) => {
   const f = new FileReader()

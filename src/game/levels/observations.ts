@@ -27,6 +27,25 @@ export const BINDINGS: Binding[] = [
   { field: 'agent', station: 'drone' }, { field: 'impacts', station: 'crack' },
 ]
 
+export type Hint = (Binding | { field: 'legend'; station: 'unknown' }) & { code: number }
+export const LEGEND = BINDINGS.length
+const CLUE_ORDER = ['agent', 'locks', 'impacts', 'share', 'job']
+
+export const hintsOf = (room: Room): Hint[] => {
+  const hints = BINDINGS.flatMap((b, code) => room.clues.includes(b.field) ? [{ ...b, code }] : [])
+  if (!hints.length && room.monsters.length) return [{ field: 'legend', station: 'unknown', code: LEGEND }]
+  return hints.sort((a, b) => CLUE_ORDER.indexOf(a.field) - CLUE_ORDER.indexOf(b.field))
+}
+
+export const hintBudget = (room: Room) => Math.min(3, hintsOf(room).length)
+
+export const revealHint = (room: Room, read: number[], code: number) => {
+  const hints = hintsOf(room)
+  if (read.length >= Math.min(3, hints.length) || read.includes(code) || !hints.some((h) => h.code === code)) return false
+  read.push(code)
+  return true
+}
+
 export const place = (row: Row) => {
   const c = row.context!
   const band = (c.agent ?? 0) * 2 + Number(c.job === 'success')

@@ -6,6 +6,7 @@ import { rows } from '../../src/game/levels/rows.ts'
 import { world } from '../../src/game/levels/world.ts'
 import { readCodes } from './route-env.ts'
 import { edition } from '../../src/game/eval/version.ts'
+import { hintBudget } from '../../src/game/levels/observations.ts'
 import { route } from '../../src/game/worker/route.ts'
 import type { GameEnv } from '../../src/game/worker/route.ts'
 
@@ -29,7 +30,7 @@ const RS = rooms(world)
 const ENC = encounters(world)
 const record = (room: (typeof ENC)[number], route: number): VisitRecord => ({
   room: RS.indexOf(room), route, pick: room.monsters.length - 1, ms: 2345.6, switches: 3, first: true, doors: 0,
-  stations: readCodes(room), dwell: room.monsters.map(() => 812.4),
+  stations: readCodes(room).slice(0, hintBudget(room)), dwell: room.monsters.map(() => 812.4), departed: 1 << (room.monsters.length - 1),
 })
 const played = ENC.map((r, i) => visitRow(record(r, i)))
 
@@ -42,9 +43,9 @@ describe('client bodies are accepted by the route', () => {
     for (const r of ENC) expect(await (await send('/api/game/step', { v: 0, room: RS.indexOf(r) })).json()).toMatchObject({ ai: 0 })
   })
 
-  it('visit rows are 17 integers, padded, clamped and match what the route reads', () => {
-    expect(played.every((r) => r.length === 23 && r.every(Number.isInteger))).toBe(true)
-    const r = visitRow({ room: 3, route: 0, pick: -1, ms: 1e9, switches: 500, first: false, doors: 2, stations: [1], dwell: [5.4, 6] })
-    expect(r).toEqual([3, 0, -1, MAX_MS, 99, 0, 2, 1, ...Array(11).fill(-1), 5, 6, 0, 0])
+  it('visit rows are 24 integers, padded, clamped and match what the route reads', () => {
+    expect(played.every((r) => r.length === 24 && r.every(Number.isInteger))).toBe(true)
+    const r = visitRow({ room: 3, route: 0, pick: -1, ms: 1e9, switches: 500, first: false, doors: 2, stations: [1], dwell: [5.4, 6], departed: 0 })
+    expect(r).toEqual([3, 0, -1, MAX_MS, 99, 0, 2, 1, ...Array(11).fill(-1), 5, 6, 0, 0, 0])
   })
 })

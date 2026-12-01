@@ -32,8 +32,8 @@ test('an item stays hidden until you step on it, then shows its clue for every m
     await expect(page.locator('.ftg-st').nth(k)).toBeVisible()
     const cols = page.locator('.ftg-sheet .ftg-col')
     await expect(cols).toHaveCount(t1!.monsters.length)
-    await expect(cols.nth(it.m)).toHaveAttribute('data-own', '')
     for (const [i, id] of t1!.monsters.entries()) {
+      await expect(cols.nth(i)).toHaveAttribute('data-suspect', String(i))
       const want = expected(it.field, id)
       await expect(cols.nth(i).locator('.ftg-clue use')).toHaveAttribute('href', `#rg-i-${want.icon}`)
       await expect(cols.nth(i).locator('.ftg-clue')).toHaveAttribute('opacity', want.on ? '1' : '0.2')

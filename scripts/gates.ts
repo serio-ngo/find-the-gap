@@ -1,4 +1,4 @@
-import { clueOf, place } from '../src/game/levels/observations.ts'
+import { clueOf, hintBudget, hintsOf, place } from '../src/game/levels/observations.ts'
 import type { Binding, Room, Row } from '../src/game/levels/observations.ts'
 
 export const CEILING = 0.65
@@ -53,6 +53,10 @@ export const gateReport = (world: Part, rows: Row[]) => {
   return {
     fields: Object.fromEntries(channels.map((f) => [f, mean(sum([f]))])),
     reader: mean(all),
+    readerAtBudget: certain.reduce((t, room) => {
+      const read = hintsOf(room).slice(0, hintBudget(room)).map((h) => h.field).filter((f) => fields.includes(f))
+      return t + hit(room, sum(read), 1)
+    }, 0) / certain.length,
     anti: mean(all, -1),
     chance: certain.reduce((t, room) => t + 1 / room.monsters.length, 0) / certain.length,
     herrings: certain.filter(herringIn).length,

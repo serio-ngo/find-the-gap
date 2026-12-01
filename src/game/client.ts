@@ -2,7 +2,10 @@ import { hit, rowMap, rooms, score, scoreOf } from './engine.ts'
 import type { AiRun } from './engine.ts'
 import stored from './eval/ai-run.json'
 import { decks } from './levels/index.ts'
+import { revealHint } from './levels/observations.ts'
 import type { Row, World } from './levels/observations.ts'
+import { advance, encounter } from './encounter.ts'
+import type { Encounter } from './encounter.ts'
 import { askBoard, boardRequest, newReceipt, resultRequest, sendResult, visitRow } from './net.ts'
 import type { Board, VisitRecord } from './net.ts'
 import { aimTracker } from './aim.ts'
@@ -18,7 +21,7 @@ import { ART, entry, layout, paint, passable, path, reach, step } from './view.t
 import type { Scene, Spot } from './view.ts'
 import type { Text } from './debrief.ts'
 
-type Rec = VisitRecord & { t0: number; aimed: number; hit: boolean; gain: number; aim: ReturnType<typeof aimTracker> }
+type Rec = VisitRecord & { t0: number; aimed: number; hit: boolean; gain: number; aim: ReturnType<typeof aimTracker>; encounter: Encounter }
 
 const root = document.querySelector<HTMLElement>('.ftg')!
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!
@@ -36,6 +39,8 @@ const ai = (stored as AiRun).picks
 const hasNext = decks.observations.levels.some((x) => x.id === level + 1)
 
 const pauseEl = $('.ftg-pause')
+const briefingEl = $('.ftg-brief')
+const briefingBtn = $<HTMLButtonElement>('.ftg-brief-toggle')
 const live = $('.ftg-sr')
 const calmBtn = $('.ftg-calm')
 const studyBtn = $('.ftg-study')
@@ -76,11 +81,16 @@ const scene = (): Scene => {
   const r = rec()
   return {
     world, room, lay, monsters: room.monsters.map((id) => rows.get(id)!), at, read: r?.stations ?? [], pick: r?.pick ?? -1,
-    aimed: r?.aimed ?? -1, hit: r?.hit ?? false, gain: r?.gain ?? 0, score: score(world, rows, order), found, accused, visited, dug, bag, l,
+    aimed: r?.aimed ?? -1, hit: r?.hit ?? false, gain: r?.gain ?? 0, score: score(world, rows, order), waiting: r?.encounter.waiting ?? -1, found, accused, visited, dug, bag, l,
   }
 }
 
 const phase = (p: string) => (root.dataset.phase = p)
+
+const setBriefing = (open: boolean) => {
+  briefingEl.hidden = !open
+  briefingBtn.setAttribute('aria-expanded', String(open))
+}
 
 const setCalm = (b: boolean) => {
   calmBtn.setAttribute('aria-pressed', String(b))
@@ -102,18 +112,21 @@ const fin = (r: Rec) => {
   Object.assign(r, r.aim.read(all[r.room]!.monsters.map((_, i) => i)))
 }
 
-const arrive = (look = true) => {
+const arrive = (look = true, turn = false) => {
   const r = rec()
-  const near = reach(lay, at)
-  near.hidden.forEach((d) => found.add(d.id))
+  const before = reach(lay, at)
+  before.hidden.forEach((d) => found.add(d.id))
   if (look && lay.spots.some((p) => p.x === at.x && p.y === at.y)) dug.add(`${room.id}|${at.x},${at.y}`)
-  let heard = false
-  const k = look && near.station >= 0 ? lay.items[near.station]!.code : -1
-  if (r && k >= 0 && !r.stations.includes(k)) {
-    r.stations.push(k)
-    heard = true
-  }
+  const k = look ? lay.items[before.station]?.code ?? -1 : -1
+  const heard = !!r && r.pick < 0 && revealHint(room, r.stations, k)
+  let motionEvent = ''
   if (r && r.pick < 0) {
+    const waiting = r.encounter.waiting
+    const count = lay.departed.size
+    if (turn || heard) advance(r.encounter, at, heard)
+    if (lay.departed.size > count) motionEvent = f(l.departed, waiting + 1)
+    else if (waiting !== r.encounter.waiting && r.encounter.waiting >= 0) motionEvent = f(l.waiting, r.encounter.waiting + 1)
+    const near = reach(lay, at)
     const i = near.monsters.includes(r.aimed) ? r.aimed : (near.monsters[0] ?? -1)
     if (i !== r.aimed) {
       r.aimed = i
@@ -122,7 +135,10 @@ const arrive = (look = true) => {
   }
   paint(root, scene())
   if (!root.contains(document.activeElement)) root.focus({ preventScroll: true })
-  if (heard) live.textContent = root.querySelector('.ftg-sheet')?.getAttribute('aria-label') ?? live.textContent
+  if (heard || motionEvent) live.textContent = [
+    ...(heard ? [root.querySelector('.ftg-sheet')?.getAttribute('aria-label'), briefingBtn.getAttribute('aria-label')] : []),
+    motionEvent,
+  ].filter(Boolean).join('. ')
 }
 
 const go = (to: string) => {
@@ -134,32 +150,51 @@ const go = (to: string) => {
   }
   room = byId.get(to)!
   if (to === world.gate) return end()
-  lay = layout(world, room, rows)
-  at = entry(lay, from)
+  const previous = rec()
+  lay = previous?.encounter.layout ?? layout(world, room, rows)
+  at = entry(lay, from === to ? undefined : from)
+  const firstEntry = !visited.has(to)
   visited.add(to)
-  if (room.monsters.length && !recs.has(to)) {
-    const r: Rec = { room: all.indexOf(room), route: order.length, pick: -1, ms: 0, switches: 0, first, doors: found.size, stations: [], dwell: [], t0: clock(), aimed: -1, hit: false, gain: 0, aim: aimTracker() }
+  if (room.monsters.length && !previous) {
+    const r: Rec = { room: all.indexOf(room), route: order.length, pick: -1, ms: 0, switches: 0, first, doors: found.size, stations: [], dwell: [], departed: 0, t0: clock(), aimed: -1, hit: false, gain: 0, aim: aimTracker(), encounter: encounter(lay, room.id, receipt % 2 ** 32) }
     recs.set(to, r)
     order.push(r)
   }
   arrive()
+  briefingBtn.hidden = !room.monsters.length
+  setBriefing(firstEntry && !!room.monsters.length)
+}
+
+const waitingAt = (p: Spot) => {
+  const waiting = lay.monsters[rec()?.encounter.waiting ?? -1]
+  return waiting?.x === p.x && waiting.y === p.y
 }
 
 const move = (dx: number, dy: number, look = true) => {
   const r = step(lay, at, dx, dy)
   if (!('to' in r)) {
+    const turn = r !== at || waitingAt({ x: at.x + dx, y: at.y + dy })
     at = r
-    return arrive(look)
+    return arrive(look, look && turn)
   }
   if (passable(r, { found, accused, room, world })) go(r.to)
 }
 
 const walk = (kind: string, i: number) => {
+  if (kind === 't') return stamp(i)
   if (kind === 'm' && reach(lay, at).monsters.includes(i)) return stamp(i)
   const door = kind === 'd' ? lay.doors[i] : undefined
   const goal = (p: Spot) => (kind === 'm' ? reach(lay, p).monsters.includes(i) : kind === 'h' && p.x === lay.spots[i]!.x && p.y === lay.spots[i]!.y)
-  const m = path(lay, at, goal, door)
-  m?.forEach(([dx, dy], j) => move(dx, dy, j === m.length - 1))
+  let m = path(lay, at, goal, door)
+  if (!m && door && waitingAt(entry(lay, door.to, true))) {
+    arrive(false, true)
+    m = path(lay, at, goal, door)
+  }
+  if (!m?.length) {
+    if (kind === 'h' && m) arrive()
+    return
+  }
+  m.forEach(([dx, dy], j) => move(dx, dy, j === m.length - 1))
 }
 
 const travel = (id: string) => visited.has(id) && id !== room.id && go(id)
@@ -169,8 +204,10 @@ const stamp = (i: number) => {
   if (!r || r.pick >= 0) return
   const close = reach(lay, at).monsters
   const k = i < 0 ? (close.includes(r.aimed) ? r.aimed : (close[0] ?? -1)) : i
-  if (!close.includes(k)) return
+  if (!close.includes(k) && !lay.departed.has(k)) return
   r.pick = k
+  r.departed = [...lay.departed].reduce((mask, i) => mask | 1 << i, 0)
+  lay.resolved = true
   r.ms = clock() - r.t0
   fin(r)
   accused.add(room.id)
@@ -236,6 +273,8 @@ const end = () => {
     fin(r)
   })
   phase('end')
+  setBriefing(false)
+  briefingBtn.hidden = true
   $('.ftg-end').hidden = false
   save('observations', level, score(world, rows, order), { mode: 'world', picks: order.map((r) => r.pick), edition })
   showResult(root, world, rows, order, ai, text, hasNext)
@@ -253,6 +292,14 @@ root.tabIndex = -1
 bindInput(root, { pause: () => setPause(root.dataset.phase === 'play'), move, walk, stamp, travel })
 $('.ftg-play').onclick = start
 $('.ftg-again').onclick = start
+briefingBtn.onclick = () => { if (root.dataset.phase === 'play') setBriefing(briefingEl.hidden === true) }
+$('.ftg-brief-close').onclick = () => { setBriefing(false); briefingBtn.focus() }
+briefingEl.onkeydown = (e) => {
+  if (e.key !== 'Escape') return
+  e.stopPropagation()
+  setBriefing(false)
+  briefingBtn.focus()
+}
 calmBtn.onclick = () => (toggled = true) && setCalm(calmBtn.getAttribute('aria-pressed') !== 'true')
 studyBtn.hidden = !api
 studyBtn.setAttribute('aria-pressed', String(study()))

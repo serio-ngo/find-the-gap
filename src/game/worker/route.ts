@@ -1,7 +1,7 @@
 import { MAX_MS, URL_AI, canonical, encounters, roomBody, rooms, rowMap, score as engineScore, validate } from '../engine.ts'
 import type { AiPick } from '../engine.ts'
-import { EARLIER, edition, roomOf, sha256 } from '../eval/version.ts'
-import { BINDINGS, place } from '../levels/observations.ts'
+import { EARLIER, edition, roomOf, ROOM_OWNED_EDITION, sha256 } from '../eval/version.ts'
+import { BINDINGS, LEGEND, hintBudget, hintsOf, place } from '../levels/observations.ts'
 import { rows } from '../levels/rows.ts'
 import { world } from '../levels/world.ts'
 
@@ -109,27 +109,35 @@ const checked = async (b: Record<string, unknown>) => {
   if (b.v !== 0 || b.level !== 1) bad()
   const version = typeof b.edition === 'string' ? b.edition : bad()
   const old = EARLIER.editions.includes(version)
-  if (version !== await edition(world, rows) && !old) return bad()
+  const legacyStations = old || version === ROOM_OWNED_EDITION
+  if (version !== await edition(world, rows) && !legacyStations) return bad()
   const given = Array.isArray(b.visits) && b.visits.length <= ENC.length ? b.visits : bad()
   const entered = new Set<number>()
   const here: number[] = []
-  const visits = given.map((r, i) => {
-    const a = list(r, 23)
+  const visits = given.map((visit, i) => {
+    const a = list(visit, legacyStations ? 23 : 24)
     const raw = int(a[0], (old ? EARLIER.rooms : RS).length - 1)
     const at = roomOf(version, raw, IDS)
     const n = RS[at]?.monsters.length ?? 0
     if (!n || a[1] !== i || entered.has(at)) bad()
     entered.add(at)
     here.push(at)
-    const stations = a.slice(7, 19).map((x) => (x === -1 ? -1 : int(x, 4 * BINDINGS.length - 1)))
+    const r = RS[at]!
+    const available = legacyStations ? [] : hintsOf(r).map((h) => h.code)
+    const stations = a.slice(7, 19).map((x) => (x === -1 ? -1 : int(x, legacyStations ? 4 * BINDINGS.length - 1 : LEGEND)))
+    if (!legacyStations && stations.filter((x) => x !== -1).length > hintBudget(r)) bad()
     stations.forEach((x, k) => {
       const m = Math.floor(x / BINDINGS.length)
-      if (x !== -1 && (m >= n || !place(ROWS.get(RS[at]!.monsters[m]!)!).items.includes(BINDINGS[x % BINDINGS.length]!.field) || stations.indexOf(x) !== k)) bad()
+      if (x !== -1) {
+        const valid = legacyStations ? m < n && place(ROWS.get(r.monsters[m]!)!).items.includes(BINDINGS[x % BINDINGS.length]!.field) : available.includes(x)
+        if (!valid || stations.indexOf(x) !== k) bad()
+      }
       if (x === -1 && stations[k + 1] !== undefined && stations[k + 1] !== -1) bad()
     })
-    const dwell = a.slice(19).map((x, k) => (k < n ? int(x, MAX_MS) : x === 0 ? 0 : bad()))
+    const dwell = a.slice(19, 23).map((x, k) => (k < n ? int(x, MAX_MS) : x === 0 ? 0 : bad()))
     const pick = a[2] === -1 ? -1 : int(a[2], n - 1)
-    return [raw, i, pick, int(a[3], MAX_MS), int(a[4], 99), int(a[5], 1), int(a[6], old ? EARLIER.hidden : HIDDEN), ...stations, ...dwell] as number[]
+    const departed = legacyStations ? [] : [int(a[23], pick < 0 ? 0 : (1 << n) - 1)]
+    return [raw, i, pick, int(a[3], MAX_MS), int(a[4], 99), int(a[5], 1), int(a[6], old ? EARLIER.hidden : HIDDEN), ...stations, ...dwell, ...departed] as number[]
   })
   return { version, visits, here }
 }

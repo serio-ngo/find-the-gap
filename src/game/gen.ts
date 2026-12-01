@@ -38,12 +38,23 @@ const CRYSTALS = [
   ['M-3.5,0 -5,-12 -3,-17 1,-20 5,-15 5,-11 3.5,0Z', 'M1,0 -1,-13 1,-20 5,-15 5,-11 3.5,0Z'],
 ] as const
 const SHELLS = [
-  ['tablet', 'M-26,-11 L-19,-22 C-7,-27 7,-27 19,-22 L26,-11 26,14 C25,19 23,22 19,24 L12,27 -10,27 -20,24 C-24,22 -26,19 -26,14Z', 27],
-  ['geode', 'M-27,-3 -22,-17 -10,-25 7,-26 21,-19 28,-5 26,13 19,22 7,27 -10,26 -23,20 -28,8Z', 26],
-  ['cairn', 'M-30,9 C-29,2 -26,-3 -22,-8 L-16,-19 C-14,-22 -10,-24 -6,-24 L9,-24 C14,-22 16,-21 19,-17 L25,-7 C28,-2 30,5 30,12 L25,21 15,26 -14,26 -25,22Z', 26],
-  ['coffer', 'M-26,-16 -19,-23 17,-23 25,-17 28,-3 28,17 20,25 -20,25 -28,17 -28,-3Z', 25],
-  ['keystone', 'M-30,-10 -21,-22 -10,-25 10,-25 21,-22 30,-10 27,8 21,23 13,28 -13,28 -21,23 -27,8Z', 28],
+  ['gargoyle', 'M-40,-15 -30,-10 -24,-20 -16,-12 -10,-23 10,-23 16,-12 24,-20 30,-10 40,-15 33,3 30,14 19,9 14,25 -14,25 -19,9 -30,14 -33,3Z', 24],
+  ['sentinel', 'M-34,12 -32,-9 -22,-18 -16,-14 -14,-23 14,-23 16,-14 22,-18 32,-9 34,12 24,23 16,20 14,27 -14,27 -16,20 -24,23Z', 26],
+  ['automaton', 'M-36,4 -31,-9 -22,-10 -18,-21 18,-21 22,-10 31,-9 36,4 33,19 26,23 18,18 13,25 -13,25 -18,18 -26,23 -33,19Z', 24],
+  ['moss-archivist', 'M-36,5 Q-40,-5 -28,-14 Q-28,-24 -14,-20 Q0,-31 10,-22 Q25,-26 27,-14 Q39,-11 36,6 L30,17 22,14 13,26 -13,26 -22,14 -30,17Z', 25],
 ] as const
+const ACCENTS = [
+  ['#72574A', 'M-32,-4l9,8m55,-8-9,8'],
+  ['#C6B292', 'M-27,0h5m-6,5h5m44,-5h5m-4,5h5'],
+  ['#B46E40', 'M-26,-5v10m52,-10v10'],
+  ['#78905B', 'M-31,-2q5,-5 10,0m42,0q5,-5 10,0'],
+] as const
+type Skin = { shell: typeof SHELLS[number][0]; material: typeof MONSTER_MATERIALS[number]; accent: 0 | 1 | 2 | 3 }
+
+export const skinOf = (room: string, index: number): Skin => {
+  const seed = hash(room)
+  return { shell: SHELLS[(seed + index) % SHELLS.length]![0], material: MONSTER_MATERIALS[((seed >>> 12) + index) % MONSTER_MATERIALS.length]!, accent: ((seed >>> 19) + index) % ACCENTS.length as Skin['accent'] }
+}
 const EYE = (x: number, y: number, rx: number, ry: number, r: number, w: number) =>
   `<ellipse cx="${x}" cy="${y}" rx="${+(rx * 1.3).toFixed(1)}" ry="${+(ry * 1.3).toFixed(1)}" fill="#FFF5D9" stroke="${INK}" stroke-width="${w}"/><circle cx="${x}" cy="${y + 0.6}" r="${+(r * 1.3).toFixed(1)}" fill="#195E60"/><circle cx="${x - 0.8}" cy="${y - 0.5}" r="1.1" fill="#FFFDF5"/>`
 const EYES = [
@@ -72,11 +83,11 @@ const mark = (v: string) => {
   return `<polygon points="${pts.join(' ')}" fill="${TINTS[(h >>> 6) % 4]![1]}" stroke="${INK}"/>`
 }
 
-export const monster = ({ rule, values, context }: Pick<Row, 'rule' | 'values' | 'context'>) => {
+export const monster = ({ rule, values, context }: Pick<Row, 'rule' | 'values' | 'context'>, skin: Skin = skinOf('', 0)) => {
   const odd = rule === 'odd_revision'
-  const seed = hash(`${rule}:${values.join(',')}`)
-  const [family, shell, bottom] = SHELLS[seed % SHELLS.length]!
-  const material = (seed >>> 8) % MONSTER_MATERIALS.length
+  const [family, shell, bottom] = SHELLS.find(([name]) => name === skin.shell)!
+  const material = MONSTER_MATERIALS.indexOf(skin.material)
+  const [accent, inlay] = ACCENTS[skin.accent]
   const c = context?.criteria ?? 0
   const eyes = EYES[c <= 3 ? 0 : c === 4 ? 1 : 2]!.map((e) => EYE(...(e as [number, number, number, number, number, number]))).join('')
   const segments = odd ? '' : values.map((v, i) => `<g transform="translate(${(i - (values.length - 1) / 2) * 8},19.5)">${mark(v)}</g>`).join('')
@@ -85,7 +96,7 @@ export const monster = ({ rule, values, context }: Pick<Row, 'rule' | 'values' |
     `<g fill="#74543D" stroke="${INK}" stroke-width="1.5"><ellipse cx="-12" cy="${bottom}" rx="7" ry="4.5"/><ellipse cx="12" cy="${bottom}" rx="7" ry="4.5"/></g>` +
     `<g data-shell="${family}"><path d="${shell}" fill="${MATERIAL_COLORS[material]}" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/><g data-material="${MONSTER_MATERIALS[material]}"><path d="${shell}" fill="url(#rg-${MONSTER_MATERIALS[material]})" opacity=".74"/><path d="${shell}" fill="url(#rg-monster-light)"/></g>` +
     `<path d="${shell}" transform="scale(.88)" fill="none" stroke="#FFF0C5" opacity=".6" stroke-width="1.4" stroke-linejoin="round"/>` +
-    `<path d="M-20,9 l3,1 m-2,-6 2,1 M20,9 l-3,1 m2,-6 -2,1" fill="none" stroke="${INK}" opacity=".45" stroke-linecap="round"/></g>` +
+    `<path d="${inlay}" fill="none" stroke="${accent}" stroke-width="3" stroke-linecap="round" data-accent="${skin.accent}"/></g>` +
     (odd ? `<g data-revision="reported">${crystals(values[0]!)}</g><g data-revision="tested" transform="scale(-1,1)">${crystals(values[1]!)}</g>` : '') +
     `<g data-eyes>${eyes}</g>` +
     (odd ? `<path d="M0,-21 v4 M0,13 v8" fill="none" stroke="${INK}" stroke-opacity=".52" stroke-width="1.1"/>` :
