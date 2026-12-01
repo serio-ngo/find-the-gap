@@ -12,6 +12,15 @@ test('the hot spots and the D-pad walk the hero', async ({ page }) => {
   const r = new Run(page)
   await r.go(t1!.id)
   const root = page.locator('.ftg')
+  const briefing = page.locator('.ftg-brief')
+  await expect(briefing).toBeVisible()
+  await expect(briefing.locator('[data-art="git-hero-portrait"]')).toHaveCSS('background-image', /url\(/)
+  await page.locator('.ftg-brief-close').click()
+  await page.locator('.ftg-brief-toggle').click()
+  await page.locator('.ftg-brief-close').press('p')
+  await expect(page.locator('.ftg-resume')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(briefing).toBeVisible()
   await page.locator('[data-walk="m0"]').dispatchEvent('click')
   await expect(page.locator('.ftg-mon').first()).toHaveAttribute('data-near', '')
   for (const [k, it] of r.lay.items.entries()) {
@@ -19,13 +28,13 @@ test('the hot spots and the D-pad walk the hero', async ({ page }) => {
     await expect(page.locator('.ftg-st').nth(k)).toHaveAttribute('data-near', '')
   }
   const before = await hero(page)
-  let pos: Spot = r.lay.items.at(-1)!
   for (const [dir, dx, dy] of [[l.down, 0, 1], [l.up, 0, -1], [l.left, -1, 0], [l.right, 1, 0]] as const) {
+    await r.sync()
+    const pos: Spot = r.at
     const at = await hero(page)
     const to = step(r.lay, pos, dx, dy)
     await page.getByRole('button', { name: dir, exact: true }).click()
     if (!('to' in to) && (to.x !== pos.x || to.y !== pos.y)) await expect.poll(() => hero(page)).not.toBe(at)
-    if (!('to' in to)) pos = to
   }
   expect(before).not.toBeNull()
   await expect(root).toHaveAttribute('data-phase', 'play')

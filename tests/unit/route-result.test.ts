@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { BINDINGS } from '../../src/game/levels/observations.ts'
-import { EARLIER } from '../../src/game/eval/version.ts'
-import { CERTAIN, ED, ENC, RS, fakeEnv, gapSlot, resultBody, send, readCodes, visitRow, visits } from './route-env.ts'
+import { EARLIER, ROOM_OWNED_EDITION } from '../../src/game/eval/version.ts'
+import { CERTAIN, ED, ENC, RS, fakeEnv, gapSlot, legacyCodes, resultBody, send, readCodes, visitRow, visits } from './route-env.ts'
 
 const one = visitRow(CERTAIN[0]!, 0)
 const bent = (i: number, x: number) => one.map((c, k) => (k === i ? x : c))
@@ -18,7 +18,7 @@ describe('result', () => {
     expect([version, level, mode]).toEqual([ED, 1, 0])
     expect(JSON.parse(waves as string)).toEqual([one])
     const bad = async (v: number[]) => expect((await send('/api/game/result', resultBody([v]), env)).status).toBe(400)
-    await bad(one.slice(0, 22))
+    await bad(one.slice(0, 23))
     await bad([...one, 0])
     await bad(bent(0, 99_999))
     await bad(bent(1, 1))
@@ -30,6 +30,7 @@ describe('result', () => {
     await bad(bent(7, 9))
     await bad(bent(8, one[7]!))
     await bad(bent(19, 600_001))
+    await bad(bent(23, 16))
     const small = ENC.find((r) => r.monsters.length < 4)!
     await bad(visitRow(small, 0).map((x, i) => (i === 19 + small.monsters.length ? 812 : x)))
     const carried = readCodes(CERTAIN[0]!)
@@ -37,6 +38,10 @@ describe('result', () => {
     if (k !== undefined) await bad(bent(7, k))
     await bad(bent(7, CERTAIN[0]!.monsters.length * BINDINGS.length))
     await bad(one.map((x, i) => (i === 7 ? -1 : i === 8 ? 0 : x)))
+    const crowded = CERTAIN.find((r) => r.clues.length > 3)!
+    const tooMany = visitRow(crowded, 0)
+    tooMany[10] = readCodes(crowded)[3]!
+    await bad(tooMany)
     expect(results).toHaveLength(1)
   })
 
@@ -84,13 +89,14 @@ describe('result', () => {
   })
 
   it('keeps the original edition when a layout-5 client sends results after an update', async () => {
-    for (const earlier of EARLIER.editions) {
+    for (const earlier of [...EARLIER.editions, ROOM_OWNED_EDITION]) {
       const { env, results } = fakeEnv()
-      const old = bent(0, EARLIER.rooms.indexOf(CERTAIN[0]!.id))
+      const old = bent(0, earlier === ROOM_OWNED_EDITION ? one[0]! : EARLIER.rooms.indexOf(CERTAIN[0]!.id)).slice(0, 23)
+      const read = legacyCodes(CERTAIN[0]!)
+      old.splice(7, 12, ...read, ...Array(12 - read.length).fill(-1))
       expect(ED).not.toBe(earlier)
-      expect(old[0]).not.toBe(one[0])
       expect((await send('/api/game/result', resultBody([old], earlier), env)).status).toBe(204)
-      expect((await send('/api/game/result', resultBody([bent(0, EARLIER.rooms.indexOf('sh0'))], earlier, 2 ** 33), env)).status).toBe(400)
+      if (earlier !== ROOM_OWNED_EDITION) expect((await send('/api/game/result', resultBody([bent(0, EARLIER.rooms.indexOf('sh0')).slice(0, 23)], earlier, 2 ** 33), env)).status).toBe(400)
       expect(results.map((r) => r.slice(1))).toEqual([[earlier, 1, 0, JSON.stringify([old])]])
     }
   })

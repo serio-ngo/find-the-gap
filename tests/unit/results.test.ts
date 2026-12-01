@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { encounters, rooms, rowMap, typicalOf } from '../../src/game/engine.ts'
 import { summarize } from '../../scripts/results.ts'
 import { EARLIER, edition } from '../../src/game/eval/version.ts'
-import { BINDINGS, place } from '../../src/game/levels/observations.ts'
+import { BINDINGS, hintBudget, hintsOf } from '../../src/game/levels/observations.ts'
 import { rows } from '../../src/game/levels/rows.ts'
 import { world } from '../../src/game/levels/world.ts'
 
@@ -12,10 +12,10 @@ const ROWS = rowMap(rows)
 const certain = ENC.filter((r) => r.certain)
 const research = ENC.filter((r) => !r.certain)
 const gap = (r: (typeof ENC)[number]) => r.monsters.findIndex((id) => ROWS.get(id)!.gap)
-const read = (r: (typeof ENC)[number]) => r.monsters.flatMap((id, m) => place(ROWS.get(id)!).items.map((f) => m * BINDINGS.length + BINDINGS.findIndex((b) => b.field === f))).slice(0, 12)
-const row = (r: (typeof ENC)[number], pick: number, o: { first?: number; ms?: number; stations?: number[]; dwell?: (k: number) => number } = {}) => {
+const read = (r: (typeof ENC)[number]) => hintsOf(r).slice(0, hintBudget(r)).map((h) => h.code)
+const row = (r: (typeof ENC)[number], pick: number, o: { first?: number; ms?: number; stations?: number[]; dwell?: (k: number) => number; departed?: number } = {}) => {
   const st = o.stations ?? read(r)
-  return [RS.indexOf(r), 0, pick, o.ms ?? 1000, 1, o.first ?? 1, 0, ...st, ...Array(12 - st.length).fill(-1), ...Array.from({ length: 4 }, (_, k) => (k < r.monsters.length ? (o.dwell ?? (() => 100))(k) : 0))]
+  return [RS.indexOf(r), 0, pick, o.ms ?? 1000, 1, o.first ?? 1, 0, ...st, ...Array(12 - st.length).fill(-1), ...Array.from({ length: 4 }, (_, k) => (k < r.monsters.length ? (o.dwell ?? (() => 100))(k) : 0)), o.departed ?? 0]
 }
 const play = async (waves: number[][], ai = {} as Record<string, number | null>) =>
   summarize([{ version: await edition(world, rows), level: 1, mode: 0, waves: JSON.stringify(waves) }], ai)
@@ -47,7 +47,7 @@ describe('research summary', () => {
     const r = research[0]!
     const current = await edition(world, rows)
     const previous = EARLIER.editions[1]!
-    const old = row(r, 0)
+    const old = row(r, 0).slice(0, 23)
     old[0] = EARLIER.rooms.indexOf(r.id)
     const out = await summarize([
       { version: current, level: 1, mode: 0, waves: JSON.stringify([row(r, 0)]) },
@@ -63,13 +63,16 @@ describe('research summary', () => {
   })
 
   it('lifts a gap pick by how rare gap monsters are, reads stations only when read, and counts no research room as a certain room', async () => {
-    const r = research.find((x) => x.monsters.some((id) => ROWS.get(id)!.gap) && read(x).length)!
+    const r = research.find((x) => x.monsters.some((id) => ROWS.get(id)!.gap) && x.clues.length)!
     const pick = gap(r)
     const k = read(r)[0]!
-    const out = await play([row(r, pick, { stations: [k] })])
+    const out = await play([row(r, pick, { stations: [k], departed: 1 << pick })])
     const res = out.research[r.relation!]!
     expect(res.lift.gap.gap!['true']!.lift).toBe(round3(r.monsters.length / r.monsters.filter((id) => ROWS.get(id)!.gap).length))
     expect(Object.keys(res.lift.stations)).toEqual([BINDINGS[k % BINDINGS.length]!.station])
+    expect(res.lift.exposure?.creature?.trail?.picks).toBe(1)
+    expect(res.aim.visits).toBe(0)
+    expect(out.visitsWithDepartures).toBe(1)
     expect(JSON.stringify(out.research)).not.toContain('"human"')
     expect([out.certain, out.patterns, out.hardest]).toEqual([null, {}, []])
   })

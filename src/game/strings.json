@@ -1,4 +1,8 @@
 {
+  "intro": {
+    "pl": "Zejdź do cytadeli zbudowanej z gałęzi Gita. Każda komnata kryje ślady rzeczywistych kontroli kodu. Odczytaj tropy, zanim podejrzani ruszą do wyjścia. Wybierz podejrzanego i zbierz fragment klucza do scalenia.",
+    "en": "Descend into a citadel built from Git branches. Each room holds evidence from real code checks. Read the clues before the suspects head for the exit. Choose a suspect and collect a fragment of the merge key."
+  },
   "visible": {
     "pl": {
       "title": "Find the Gap",
@@ -30,6 +34,21 @@
   "labels": {
     "pl": {
       "pause": "Pauza",
+      "brief": "Odprawa w komnacie",
+      "briefCount": "Odprawa w komnacie. Pozostałe tropy: {n} z {k}",
+      "closeBrief": "Zamknij odprawę",
+      "remaining": "Pozostałe tropy: {n} z {k}",
+      "hintRead": "{s}: odkryty trop",
+      "hintUnread": "{s}: nieodkryty trop",
+      "legendName": "Jak czytać znaki",
+      "trail": "Ślad potwora {n}: {s}. Oskarż tego potwora.",
+      "trails": "Ślady potworów, które wyszły",
+      "waiting": "Potwór {n} czeka przy drzwiach",
+      "departed": "Potwór {n} wyszedł. Możesz go oskarżyć, wybierając jego ślad",
+      "legend_odd_revision": "Porównaj kryształy po obu stronach. Takie same oznaczają zgodne rewizje, różne wskazują rozbieżność.",
+      "legend_missing_link": "Każdy znak to jedno kryterium. Pusty znak oznacza brak powiązanego testu.",
+      "legend_pair": "Dwa jednakowe znaki oznaczają, że dwa kryteria wskazują ten sam test.",
+      "legend_lock_only": "Porównaj lewy znak testów z prawym znakiem blokady. Szukasz nieudanej blokady po zaliczonych testach.",
       "resume": "Wznów",
       "play": "Graj",
       "calm": "Tryb spokojny",
@@ -81,6 +100,21 @@
     },
     "en": {
       "pause": "Pause",
+      "brief": "Room briefing",
+      "briefCount": "Room briefing. Clues remaining: {n} of {k}",
+      "closeBrief": "Close briefing",
+      "remaining": "Clues remaining: {n} of {k}",
+      "hintRead": "{s}: clue revealed",
+      "hintUnread": "{s}: clue still hidden",
+      "legendName": "How to read the signs",
+      "trail": "Monster {n} trail: {s}. Accuse this monster.",
+      "trails": "Trails of departed monsters",
+      "waiting": "Monster {n} is waiting at the door",
+      "departed": "Monster {n} left. You can accuse it by selecting its trail",
+      "legend_odd_revision": "Compare the crystals on each side. Matching crystals represent matching revisions. Differences show a mismatch.",
+      "legend_missing_link": "Each mark represents a criterion. An empty mark means its test link is missing.",
+      "legend_pair": "Watch for repeated marks. Matching marks mean two criteria point to the same test.",
+      "legend_lock_only": "The left mark shows the test result and the right mark shows the lock result. Look for passed tests followed by a failed lock.",
       "resume": "Resume",
       "play": "Play",
       "calm": "Calm mode",
