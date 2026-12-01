@@ -171,8 +171,6 @@
   .ftg-room { width: 100%; }
   .ftg-panel { grid-column: 1 / -1; }
   .ftg-controls { grid-column: 2; grid-row: 2; }
-  .ftg-map { grid-column: 1; grid-row: 2; min-width: 0; }
-  .ftg-map svg { height: 122px; }
   .ftg-col > svg:first-child { width: 44px; }
   .ftg-col .ftg-clue { width: 24px; height: 24px; }
   .ftg-sheet { gap: 12px; padding: 8px; }
