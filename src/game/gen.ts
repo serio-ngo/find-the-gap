@@ -72,7 +72,7 @@ const crystals = (v: string) => {
   }).join('')
 }
 
-const mark = (v: string) => {
+export const mark = (v: string) => {
   if (v === '-') return `<circle r="1" fill="${INK}" opacity="0.5"/>`
   if (/^pass/.test(v)) return `<circle r="3" fill="#127C80" stroke="${INK}"/>`
   if (/^fail/.test(v)) return `<circle r="3" fill="#B4567A" stroke="${INK}"/><path d="M-1.4,-1.4 l2.8,2.8 m0,-2.8 l-2.8,2.8" stroke="#FFFDF5" stroke-width="1"/>`

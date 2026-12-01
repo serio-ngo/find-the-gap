@@ -108,7 +108,8 @@ export class Run {
         waiting: monsters.findIndex((e) => e.hasAttribute('data-waiting')),
         resolved: monsters.some((e) => e.hasAttribute('data-picked')),
         departed: monsters.flatMap((e, i) => e.hasAttribute('data-departed') ? [i] : []),
-        reads: [...root.querySelectorAll<SVGElement>('.ftg-st[data-read]')].map((e) => Number(e.dataset.st)),
+        reads: [...root.querySelectorAll<SVGElement>('.ftg-st[data-read]')]
+          .sort((a, b) => Number(a.dataset.read) - Number(b.dataset.read)).map((e) => Number(e.dataset.st)),
       }
     })
     if (state.here !== this.room.id) {

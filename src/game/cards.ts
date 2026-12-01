@@ -1,6 +1,6 @@
 import { rooms } from './engine.ts'
 import { esc } from './chart.ts'
-import { hash, monster, skinOf } from './gen.ts'
+import { hash, mark, monster, skinOf } from './gen.ts'
 import { art, icon, itemOf } from './items.ts'
 import { BINDINGS, clueOf, hintBudget } from './levels/observations.ts'
 import type { Binding, Hint, Relation } from './levels/observations.ts'
@@ -11,7 +11,10 @@ export const ICON: Record<Binding['station'], string> = { lamp: 'lamp', padlock:
 export const hintIcon = (h: Hint) => h.field === 'legend' ? 'unknown' : ICON[h.station]
 const GEM = '<rect x="5" y="5" width="14" height="14" stroke="#2B2620" stroke-width="1.6" transform="rotate(45 12 12)"'
 const TINT: Record<string, string> = { odd_revision: '#DDEFEC', missing_link: '#F3DCE7', pair: '#E5DFF5', lock_only: '#F5E6CF' }
-const LEGEND: Record<Relation, string> = { odd_revision: '◆ = ◆　◆ ≠ ◇', missing_link: '● ◆ ∅', pair: '● ◆ ●', lock_only: '✓ → ✗' }
+const LEGEND: Record<Relation, string> = {
+  odd_revision: '◆ = ◆　◆ ≠ ◇', missing_link: '● ◆ ∅', pair: '● ◆ ●',
+  lock_only: `<svg viewBox="0 0 58 26" width="128" height="58"><g transform="translate(11 13) scale(2)">${mark('passed')}</g><path d="M22 13h14m-5-5 5 5-5 5" fill="none" stroke="#38291F" stroke-width="1.5"/><g transform="translate(47 13) scale(2)">${mark('fail')}</g></svg>`,
+}
 
 export const f = (s: string | undefined, ...v: (string | number)[]) => v.reduce<string>((t, x) => t.replace(/\{\w+\}/, String(x)), s ?? '')
 

@@ -14,7 +14,7 @@ test('the hot spots and the D-pad walk the hero', async ({ page }) => {
   const root = page.locator('.ftg')
   const briefing = page.locator('.ftg-brief')
   await expect(briefing).toBeVisible()
-  await expect(briefing.locator('[data-art="git-hero-briefing"]')).toHaveCSS('background-image', /url\(/)
+  await expect(briefing.locator('[data-art="git-hero-portrait"]')).toHaveCSS('background-image', /url\(/)
   await page.locator('.ftg-brief-close').click()
   await page.locator('.ftg-brief-toggle').click()
   await expect(briefing).toBeVisible()

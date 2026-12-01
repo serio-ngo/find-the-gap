@@ -54,7 +54,7 @@ const dress = () => {
   materials.innerHTML = monsterDefs(art)
 }
 dress()
-Promise.all([...ART, ...Object.values(ICONS), ...surfaces, ...MONSTER_MATERIALS, 'git-hero-portrait', 'git-hero-briefing'].map((n) => keep(n).catch(() => {}))).then(dress)
+Promise.all([...ART, ...Object.values(ICONS), ...surfaces, ...MONSTER_MATERIALS, 'git-hero-portrait', 'git-hero-intro'].map((n) => keep(n).catch(() => {}))).then(dress)
 
 let room = byId.get(world.start)!
 let lay = layout(world, room, rows)
@@ -119,12 +119,12 @@ const fin = (r: Rec) => {
   Object.assign(r, r.aim.read(all[r.room]!.monsters.map((_, i) => i)))
 }
 
-const arrive = (look = true, turn = false) => {
+const arrive = (turn = false) => {
   const r = rec()
   const before = reach(lay, at)
   before.hidden.forEach((d) => found.add(d.id))
-  if (look && lay.spots.some((p) => p.x === at.x && p.y === at.y)) dug.add(`${room.id}|${at.x},${at.y}`)
-  const k = look ? lay.items[before.station]?.code ?? -1 : -1
+  if (lay.spots.some((p) => p.x === at.x && p.y === at.y)) dug.add(`${room.id}|${at.x},${at.y}`)
+  const k = lay.items[before.station]?.code ?? -1
   const heard = !!r && r.pick < 0 && revealHint(room, r.stations, k)
   let motionEvent = ''
   if (r && r.pick < 0) {
@@ -177,12 +177,12 @@ const waitingAt = (p: Spot) => {
   return waiting?.x === p.x && waiting.y === p.y
 }
 
-const move = (dx: number, dy: number, look = true) => {
+const move = (dx: number, dy: number) => {
   const r = step(lay, at, dx, dy)
   if (!('to' in r)) {
     const turn = r !== at || waitingAt({ x: at.x + dx, y: at.y + dy })
     at = r
-    return arrive(look, turn)
+    return arrive(turn)
   }
   if (passable(r, { found, accused, room, world })) go(r.to)
 }
@@ -206,7 +206,7 @@ const walk = async (kind: string, i: number) => {
         return
       }
       const [dx, dy] = m[0]!
-      move(dx, dy, m.length === 1)
+      move(dx, dy)
       const waiting = rec()?.encounter.waiting ?? -1
       if (m.length === 1 && (kind === 'h' || door)) return
       if (waiting >= 0 && waiting !== before) await new Promise((resume) => setTimeout(resume, 320))

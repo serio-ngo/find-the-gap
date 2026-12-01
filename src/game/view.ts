@@ -212,10 +212,11 @@ export const paint = (root: HTMLElement, s: Scene) => {
   })
   all('.ftg-st').forEach((e, i) => {
     const st = lay.items[i]!
-    const read = s.read.includes(st.code)
+    const read = s.read.indexOf(st.code)
     e.toggleAttribute('data-near', i === at.station)
-    e.toggleAttribute('data-read', read)
-    if (read && !e.firstChild) e.innerHTML = `<ellipse class="ftg-ring" cx="${px(st.x)}" cy="${px(st.y) - 4}" rx="30" ry="30"/><use href="#rg-i-${hintIcon(st)}" x="${px(st.x) - 17}" y="${px(st.y) - 30}" width="34" height="34"/>`
+    if (read < 0) e.removeAttribute('data-read')
+    else e.dataset.read = String(read)
+    if (read >= 0 && !e.firstChild) e.innerHTML = `<ellipse class="ftg-ring" cx="${px(st.x)}" cy="${px(st.y) - 4}" rx="30" ry="30"/><use href="#rg-i-${hintIcon(st)}" x="${px(st.x) - 17}" y="${px(st.y) - 30}" width="34" height="34"/>`
   })
   all('.ftg-spot').forEach((e, i) => {
     const dug = s.dug.has(`${s.room.id}|${lay.spots[i]!.x},${lay.spots[i]!.y}`)
